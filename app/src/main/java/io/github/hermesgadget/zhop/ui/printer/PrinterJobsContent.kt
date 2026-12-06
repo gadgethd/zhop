@@ -52,6 +52,7 @@ fun PrinterJobsContent(
     snapshot: PrinterSnapshot,
     snackbar: SnackbarHostState,
 ) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val queue by viewModel.queue.collectAsStateWithLifecycle()
     val loading by viewModel.loadingJobs.collectAsStateWithLifecycle()
@@ -107,6 +108,7 @@ fun PrinterJobsContent(
             onMove = viewModel::moveQueueItem,
             onCancel = viewModel::cancelQueueItem,
         )
+        profile?.let { ScheduledPrintsCard(it) }
         TimelapseCard(timelapses, loadingTimelapses, playTimelapse)
         HistoryCard(history, onReprint = { pendingReprint = it })
     }
