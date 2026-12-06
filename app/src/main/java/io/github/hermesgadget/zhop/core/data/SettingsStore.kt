@@ -1,20 +1,30 @@
 package io.github.hermesgadget.zhop.core.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.hermesgadget.zhop.core.model.AutomaticBackupSettings
+import io.github.hermesgadget.zhop.core.model.LocalTimeWindow
+import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
+import io.github.hermesgadget.zhop.core.model.PrinterNotificationOverrides
+import io.github.hermesgadget.zhop.core.model.TemperaturePreset
+import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 private val Context.settingsDataStore by preferencesDataStore(name = "zhop_settings")
 private val settingsJson = Json { ignoreUnknownKeys = true }
+private val spoolPercentRange = 0..100
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -31,9 +41,22 @@ data class AppSettings(
     val progressNotifyStep: Int = 25,
     val notifyCameraImage: Boolean = true,
     val groups: List<PrinterGroup> = emptyList(),
+    val printerNotificationOverrides: Map<String, PrinterNotificationOverrides> = emptyMap(),
+    // Null disables the low-spool threshold; zero is a valid threshold.
+    val lowSpoolThresholdPercent: Int? = null,
+    val customTemperaturePresets: List<TemperaturePreset> = emptyList(),
+    val quietHours: LocalTimeWindow? = null,
+    val offPeakWindow: LocalTimeWindow? = null,
+    val schedulingEnabled: Boolean = false,
+    val cameraTemperatureOverlayEnabled: Boolean = false,
+    val timelapsePreferences: Map<String, TimelapsePreferences> = emptyMap(),
+    val automaticBackup: AutomaticBackupSettings = AutomaticBackupSettings(),
+    val macroPreferences: Map<String, MacroPreferences> = emptyMap(),
 )
 
-class SettingsStore(private val context: Context) {
+class SettingsStore internal constructor(private val dataStore: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.settingsDataStore)
+
     private val themeKey = stringPreferencesKey("theme_mode")
     private val dynamicKey = booleanPreferencesKey("dynamic_color")
     private val amoledKey = booleanPreferencesKey("amoled")
@@ -48,9 +71,19 @@ class SettingsStore(private val context: Context) {
     private val progressStepKey = intPreferencesKey("progress_notify_step")
     private val notifyCameraKey = booleanPreferencesKey("notify_camera_image")
     private val groupsKey = stringPreferencesKey("printer_groups")
+    private val printerNotificationOverridesKey = stringPreferencesKey("printer_notification_overrides")
+    private val lowSpoolThresholdKey = intPreferencesKey("low_spool_threshold_percent")
+    private val customTemperaturePresetsKey = stringPreferencesKey("custom_temperature_presets")
+    private val quietHoursKey = stringPreferencesKey("quiet_hours")
+    private val offPeakWindowKey = stringPreferencesKey("off_peak_window")
+    private val schedulingEnabledKey = booleanPreferencesKey("scheduling_enabled")
+    private val cameraTemperatureOverlayKey = booleanPreferencesKey("camera_temperature_overlay_enabled")
+    private val timelapsePreferencesKey = stringPreferencesKey("timelapse_preferences")
+    private val automaticBackupKey = stringPreferencesKey("automatic_backup")
+    private val macroPreferencesKey = stringPreferencesKey("macro_preferences")
 
-    val settings: Flow<AppSettings> = context.settingsDataStore.data
-        .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
+    val settings: Flow<AppSettings> = dataStore.data
+        .catch { emit(emptyPreferences()) }
         .map { prefs ->
             AppSettings(
                 themeMode = ThemeMode.fromStorage(prefs[themeKey]),
@@ -69,64 +102,171 @@ class SettingsStore(private val context: Context) {
                 groups = runCatching {
                     settingsJson.decodeFromString<List<PrinterGroup>>(prefs[groupsKey] ?: "[]")
                 }.getOrDefault(emptyList()),
+                printerNotificationOverrides = prefs.decodeSetting<Map<String, PrinterNotificationOverrides>>(
+                    printerNotificationOverridesKey,
+                ).orEmpty(),
+                lowSpoolThresholdPercent = prefs[lowSpoolThresholdKey]?.takeIf { it in spoolPercentRange },
+                customTemperaturePresets = prefs.decodeSetting<List<StoredTemperaturePreset>>(customTemperaturePresetsKey)
+                    .orEmpty().map { it.toPreset() },
+                quietHours = prefs.decodeSetting(quietHoursKey),
+                offPeakWindow = prefs.decodeSetting(offPeakWindowKey),
+                schedulingEnabled = prefs[schedulingEnabledKey] ?: false,
+                cameraTemperatureOverlayEnabled = prefs[cameraTemperatureOverlayKey] ?: false,
+                timelapsePreferences = prefs.decodeSetting<Map<String, TimelapsePreferences>>(timelapsePreferencesKey)
+                    .orEmpty(),
+                automaticBackup = prefs.decodeSetting(automaticBackupKey) ?: AutomaticBackupSettings(),
+                macroPreferences = prefs.decodeSetting<Map<String, MacroPreferences>>(macroPreferencesKey).orEmpty(),
             )
         }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        context.settingsDataStore.edit { it[themeKey] = mode.storageValue }
+        dataStore.edit { it[themeKey] = mode.storageValue }
     }
 
     suspend fun setDynamicColor(enabled: Boolean) {
-        context.settingsDataStore.edit { it[dynamicKey] = enabled }
+        dataStore.edit { it[dynamicKey] = enabled }
     }
 
     suspend fun setAmoled(enabled: Boolean) {
-        context.settingsDataStore.edit { it[amoledKey] = enabled }
+        dataStore.edit { it[amoledKey] = enabled }
     }
 
     suspend fun setMonitoringEnabled(enabled: Boolean) {
-        context.settingsDataStore.edit { it[monitoringKey] = enabled }
+        dataStore.edit { it[monitoringKey] = enabled }
     }
 
     suspend fun setKeepScreenAwake(enabled: Boolean) {
-        context.settingsDataStore.edit { it[keepAwakeKey] = enabled }
+        dataStore.edit { it[keepAwakeKey] = enabled }
     }
 
     suspend fun setNotifyPrintStarted(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyPrintStartedKey] = enabled }
+        dataStore.edit { it[notifyPrintStartedKey] = enabled }
     }
 
     suspend fun setNotifyPrintFinished(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyPrintFinishedKey] = enabled }
+        dataStore.edit { it[notifyPrintFinishedKey] = enabled }
     }
 
     suspend fun setNotifyPrintPaused(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyPrintPausedKey] = enabled }
+        dataStore.edit { it[notifyPrintPausedKey] = enabled }
     }
 
     suspend fun setNotifyErrors(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyErrorsKey] = enabled }
+        dataStore.edit { it[notifyErrorsKey] = enabled }
     }
 
     suspend fun setNotifyStatusMessages(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyStatusMessagesKey] = enabled }
+        dataStore.edit { it[notifyStatusMessagesKey] = enabled }
     }
 
     suspend fun setNotifyProgress(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyProgressKey] = enabled }
+        dataStore.edit { it[notifyProgressKey] = enabled }
     }
 
     suspend fun setProgressNotifyStep(step: Int) {
-        context.settingsDataStore.edit { it[progressStepKey] = step.coerceIn(5, 50) }
+        dataStore.edit { it[progressStepKey] = step.coerceIn(5, 50) }
     }
 
     suspend fun setNotifyCameraImage(enabled: Boolean) {
-        context.settingsDataStore.edit { it[notifyCameraKey] = enabled }
+        dataStore.edit { it[notifyCameraKey] = enabled }
     }
 
     suspend fun setGroups(groups: List<PrinterGroup>) {
-        context.settingsDataStore.edit {
+        dataStore.edit {
             it[groupsKey] = Json.encodeToString(groups)
         }
     }
+
+    suspend fun setPrinterNotificationOverrides(printerId: String, overrides: PrinterNotificationOverrides?) {
+        setPrinterSetting(printerNotificationOverridesKey, printerId, overrides)
+    }
+
+    suspend fun setLowSpoolThresholdPercent(percent: Int?) {
+        require(percent == null || percent in spoolPercentRange) { "Low-spool threshold must be 0–100 percent" }
+        dataStore.edit {
+            if (percent == null) it.remove(lowSpoolThresholdKey) else it[lowSpoolThresholdKey] = percent
+        }
+    }
+
+    suspend fun setCustomTemperaturePresets(presets: List<TemperaturePreset>) {
+        setJsonSetting(customTemperaturePresetsKey, presets.map(::StoredTemperaturePreset))
+    }
+
+    suspend fun setQuietHours(window: LocalTimeWindow?) {
+        setJsonSetting(quietHoursKey, window)
+    }
+
+    suspend fun setOffPeakWindow(window: LocalTimeWindow?) {
+        setJsonSetting(offPeakWindowKey, window)
+    }
+
+    suspend fun setSchedulingEnabled(enabled: Boolean) {
+        dataStore.edit { it[schedulingEnabledKey] = enabled }
+    }
+
+    suspend fun setCameraTemperatureOverlayEnabled(enabled: Boolean) {
+        dataStore.edit { it[cameraTemperatureOverlayKey] = enabled }
+    }
+
+    suspend fun setTimelapsePreferences(printerId: String, preferences: TimelapsePreferences?) {
+        setPrinterSetting(timelapsePreferencesKey, printerId, preferences)
+    }
+
+    suspend fun setAutomaticBackup(settings: AutomaticBackupSettings) {
+        setJsonSetting(automaticBackupKey, settings)
+    }
+
+    /** Transform the latest value so a status update need not replace the user's configuration. */
+    suspend fun updateAutomaticBackup(transform: (AutomaticBackupSettings) -> AutomaticBackupSettings) {
+        dataStore.edit { prefs ->
+            val current = prefs.decodeSetting(automaticBackupKey) ?: AutomaticBackupSettings()
+            prefs[automaticBackupKey] = settingsJson.encodeToString(transform(current))
+        }
+    }
+
+    suspend fun setMacroPreferences(printerId: String, preferences: MacroPreferences?) {
+        setPrinterSetting(macroPreferencesKey, printerId, preferences)
+    }
+
+    private suspend inline fun <reified T : Any> setJsonSetting(key: Preferences.Key<String>, value: T?) {
+        dataStore.edit {
+            if (value == null) it.remove(key) else it[key] = settingsJson.encodeToString(value)
+        }
+    }
+
+    private suspend inline fun <reified T : Any> setPrinterSetting(
+        key: Preferences.Key<String>,
+        printerId: String,
+        value: T?,
+    ) {
+        dataStore.edit { prefs ->
+            val current = prefs.decodeSetting<Map<String, T>>(key).orEmpty()
+            val updated = if (value == null) current - printerId else current + (printerId to value)
+            if (updated.isEmpty()) prefs.remove(key) else prefs[key] = settingsJson.encodeToString(updated)
+        }
+    }
+}
+
+/** Only this feature's payload falls back if its JSON is missing or invalid. */
+private inline fun <reified T> Preferences.decodeSetting(key: Preferences.Key<String>): T? {
+    val raw = this[key] ?: return null
+    return try {
+        settingsJson.decodeFromString<T>(raw)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+// Keep the runtime TemperaturePreset unchanged; this DTO is only its wire format for DataStore.
+@Serializable
+private data class StoredTemperaturePreset(
+    val id: String,
+    val name: String,
+    val nozzle: Int,
+    val bed: Int,
+    val customGcode: String? = null,
+) {
+    constructor(preset: TemperaturePreset) : this(preset.id, preset.name, preset.nozzle, preset.bed, preset.customGcode)
+
+    fun toPreset(): TemperaturePreset = TemperaturePreset(id, name, nozzle, bed, customGcode)
 }
