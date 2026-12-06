@@ -4,6 +4,7 @@ import io.github.hermesgadget.zhop.core.model.ConnectionStatus
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterState
+import io.github.hermesgadget.zhop.core.model.retainCamera
 import io.github.hermesgadget.zhop.driver.api.PrinterDriver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +58,11 @@ internal class FleetSessions(drivers: List<PrinterDriver>, private val scope: Co
                     publish(id, token) { it.copy(capabilities = session.capabilities) }
                     session.observe().conflate().collect { snapshot ->
                         publish(id, token) { previous ->
-                            if (samePresentation(previous, snapshot)) previous else snapshot
+                            // Camera metadata is optional and may vanish for one
+                            // poll during a reconnect or a camera start. Keep the
+                            // last link briefly instead of removing the camera UI.
+                            val next = snapshot.retainCamera(previous)
+                            if (samePresentation(previous, next)) previous else next
                         }
                     }
                     markOffline(id, token, null)
