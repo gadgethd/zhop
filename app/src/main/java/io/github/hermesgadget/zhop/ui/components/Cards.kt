@@ -175,8 +175,13 @@ fun PrinterCard(
                     }
                 }
             } else {
+                val idleLabel = when {
+                    snapshot.connection == ConnectionStatus.CONNECTING -> "Connecting…"
+                    !snapshot.isOnline -> "Waiting for printer"
+                    else -> "Ready"
+                }
                 Text(
-                    snapshot.stateMessage?.takeIf { !snapshot.isOnline } ?: "Ready",
+                    snapshot.stateMessage?.takeIf { !snapshot.isOnline } ?: idleLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,

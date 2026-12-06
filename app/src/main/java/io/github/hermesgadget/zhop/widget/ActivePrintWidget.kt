@@ -38,11 +38,11 @@ class ActivePrintWidget : GlanceAppWidget() {
         val appearance = readWidgetAppearance(context)
         provideContent {
             ZhopWidgetTheme(appearance) {
-                val active = state.active()
-                if (active != null) {
-                    SinglePrinterContent(active, state, headerLabel = "ACTIVE")
-                } else {
-                    QuietActiveWidget(state)
+                val active = state.activePrinters()
+                when {
+                    active.size > 1 -> ActivePrintList(active, state)
+                    active.size == 1 -> SinglePrinterContent(active.first(), state, headerLabel = "ACTIVE")
+                    else -> QuietActiveWidget(state)
                 }
             }
         }
@@ -51,6 +51,34 @@ class ActivePrintWidget : GlanceAppWidget() {
 
 class ActivePrintWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ActivePrintWidget()
+}
+
+@Composable
+private fun ActivePrintList(printers: List<WidgetPrinter>, state: WidgetState) {
+    val size = LocalSize.current
+    if (size.height < 100.dp || size.width < 160.dp) {
+        SinglePrinterContent(printers.first(), state, headerLabel = "ACTIVE")
+        return
+    }
+    WidgetSurface {
+        Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("ZHOP", style = brandStyle())
+                Spacer(GlanceModifier.width(7.dp))
+                Text("ACTIVE", style = sectionLabelStyle(), maxLines = 1)
+                Spacer(GlanceModifier.defaultWeight())
+                Text("${printers.size} JOBS", style = sectionLabelStyle(), maxLines = 1)
+            }
+            Spacer(GlanceModifier.height(9.dp))
+            Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+                printers.take(3).forEach { printer ->
+                    PrinterMiniTile(printer, GlanceModifier.fillMaxWidth())
+                    Spacer(GlanceModifier.height(7.dp))
+                }
+            }
+            FooterRow(left = "Open Zhop", updated = state.updatedAt)
+        }
+    }
 }
 
 @Composable
@@ -99,8 +127,8 @@ private fun QuietActiveWidget(state: WidgetState) {
             if (state.printers.isNotEmpty()) {
                 Spacer(GlanceModifier.height(3.dp))
                 Text(fleetSummary(state), style = metaStyle(), maxLines = 1)
-                if (size.height >= 160.dp) {
-                    Spacer(GlanceModifier.height(9.dp))
+                if (size.height >= 120.dp) {
+                    Spacer(GlanceModifier.height(7.dp))
                     Column(GlanceModifier.fillMaxWidth()) {
                         state.printers.take(3).forEach { printer ->
                             PrinterMiniTile(printer, GlanceModifier.fillMaxWidth())

@@ -8,6 +8,12 @@ import io.github.hermesgadget.zhop.core.model.ConnectionStatus
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -45,9 +51,19 @@ data class WidgetState(
     val printers: List<WidgetPrinter> = emptyList(),
     val updatedAt: Long = 0L,
 ) {
-    fun active(): WidgetPrinter? = printers.firstOrNull { it.printerState == PrinterState.PRINTING }
-        ?: printers.firstOrNull { it.printerState == PrinterState.PREPARING }
-        ?: printers.firstOrNull { it.printerState == PrinterState.PAUSED }
+    fun active(): WidgetPrinter? = activePrinters().firstOrNull()
+
+    /**
+     * All jobs that should be visible in the active-print widget. Prefer
+     * running jobs, then jobs that are preparing, then paused jobs. A fleet
+     * can have more than one Bambu printing at once, so the widget must not
+     * hide the second job behind [firstOrNull].
+     */
+    fun activePrinters(): List<WidgetPrinter> = buildList {
+        addAll(printers.filter { it.printerState == PrinterState.PRINTING })
+        addAll(printers.filter { it.printerState == PrinterState.PREPARING })
+        addAll(printers.filter { it.printerState == PrinterState.PAUSED })
+    }.distinctBy { it.id }
 
     fun idleCount(): Int = printers.count {
         it.printerState == PrinterState.IDLE ||
@@ -142,14 +158,46 @@ class WidgetStateStore(context: Context) {
 class WidgetPublisher(context: Context) {
     private val appContext = context.applicationContext
     private val store = WidgetStateStore(appContext)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val lock = Any()
     private var lastUpdate = 0L
+    private var pendingUpdate: Job? = null
 
     suspend fun publish(state: WidgetState, force: Boolean = false) {
+        val previous = store.read()
+        // A new printer or a job start/finish is worth a redraw immediately;
+        // progress-only changes can wait for the throttle.
+        val previousJobState = previous.printers.map { it.id to it.printerState }
+        val nextJobState = state.printers.map { it.id to it.printerState }
+        val stateChange = previousJobState != nextJobState
         store.write(state)
         val now = SystemClock.elapsedRealtime()
-        if (!force && now - lastUpdate < UPDATE_INTERVAL_MS) return
-        lastUpdate = now
-        updateAll()
+        val updateNow = synchronized(lock) {
+            if (force || stateChange || now - lastUpdate >= UPDATE_INTERVAL_MS) {
+                pendingUpdate?.cancel()
+                pendingUpdate = null
+                lastUpdate = now
+                true
+            } else {
+                // Keep the newest state. If a quick burst of snapshots arrives
+                // inside the throttle window, the old code could skip every
+                // redraw and leave the widget showing the previous job until
+                // Android's 30-minute update. Schedule one trailing redraw.
+                if (pendingUpdate == null) {
+                    val waitMs = UPDATE_INTERVAL_MS - (now - lastUpdate)
+                    pendingUpdate = scope.launch {
+                        delay(waitMs)
+                        synchronized(lock) {
+                            lastUpdate = SystemClock.elapsedRealtime()
+                            pendingUpdate = null
+                        }
+                        updateAll()
+                    }
+                }
+                false
+            }
+        }
+        if (updateNow) updateAll()
     }
 
     suspend fun updateAll() {

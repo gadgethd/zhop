@@ -12,10 +12,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WidgetStateTest {
-    private fun profile(id: String, name: String, order: Int = 0) = PrinterProfile(
+    private fun profile(
+        id: String,
+        name: String,
+        order: Int = 0,
+        driver: DriverType = DriverType.MOONRAKER,
+    ) = PrinterProfile(
         id = id,
         name = name,
-        driver = DriverType.MOONRAKER,
+        driver = driver,
         baseUrl = "http://printer.local:7125",
         sortOrder = order,
     )
@@ -79,6 +84,24 @@ class WidgetStateTest {
         assertEquals(59, printer?.bed)
         assertEquals(3_900L, printer?.remainingSeconds)
         assertEquals("voron.gcode", printer?.fileName)
+    }
+
+    @Test
+    fun `active widget keeps every running printer, not just the first`() {
+        val state = WidgetState.from(
+            profiles = listOf(
+                profile("bambu-finished", "Multi-Mini", 0, DriverType.BAMBUDDY),
+                profile("bambu-printing", "Regular-Mini", 1, DriverType.BAMBUDDY),
+                profile("klipper", "Voron", 2),
+            ),
+            snapshots = mapOf(
+                "bambu-finished" to snapshot("bambu-finished", PrinterState.FINISHED),
+                "bambu-printing" to snapshot("bambu-printing", PrinterState.PRINTING, progress = 0.61f),
+                "klipper" to snapshot("klipper", PrinterState.PAUSED),
+            ),
+        )
+
+        assertEquals(listOf("bambu-printing", "klipper"), state.activePrinters().map { it.id })
     }
 
     @Test
