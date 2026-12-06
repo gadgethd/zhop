@@ -4,6 +4,21 @@ A modern, LAN-only Android dashboard for a mixed 3D-printer fleet. One screen fo
 
 **Status:** v0.3 development build. Built with Kotlin and Jetpack Compose (Material 3 Expressive), no cloud, no telemetry, no accounts.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/fleet.png" width="250" alt="Fleet dashboard with a printing printer">
+  <img src="docs/screenshots/overview.png" width="250" alt="Printer overview with camera and temperatures">
+  <img src="docs/screenshots/controls.png" width="250" alt="Controls tab with bed mesh and temperature presets">
+</p>
+<p align="center">
+  <img src="docs/screenshots/files.png" width="250" alt="Print files and folders">
+  <img src="docs/screenshots/jobs.png" width="250" alt="Queue, timelapse and print history">
+  <img src="docs/screenshots/materials.png" width="250" alt="AMS trays and Spoolman inventory">
+</p>
+
+More captures in [`docs/screenshots/`](docs/screenshots/README.md). The screenshots use a debug-only demo profile with synthetic data — no real printer address, serial, access code, account or personal data is shown.
+
 ## What it does
 
 - **Fleet view** — every printer at a glance: live state, progress, ETA, temperatures, camera, HMS alerts; add printers from the top bar and choose compact cards for machines without a camera.
@@ -91,6 +106,21 @@ Unit tests:
 ```bash
 ./gradlew :app:testDebugUnitTest
 ```
+
+## Releases
+
+Pushing a tag matching `v*` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). The workflow builds an APK, writes its SHA-256 checksum, and attaches both to the GitHub Release.
+
+By default it publishes an installable **debug-signed** APK. To produce a release-signed APK, add these repository secrets before tagging:
+
+| Secret | Value |
+|---|---|
+| `RELEASE_KEYSTORE_BASE64` | Base64-encoded release keystore |
+| `RELEASE_STORE_PASSWORD` | Keystore password |
+| `RELEASE_KEY_ALIAS` | Key alias |
+| `RELEASE_KEY_PASSWORD` | Key password |
+
+When all four are present, the workflow builds `:app:assembleRelease` instead. The signing key is never committed to the repository.
 
 ## Architecture
 

@@ -96,7 +96,7 @@ fun AddPrinterScreen(
 
             if (state.driver.uiSpec().serialField) {
                 Text(
-                    "Normal LAN-only pairing: enter the printer IP, serial number and the access code shown on the printer. Live status, notifications and core controls work directly; the SD-card library and camera stay in Bambu Studio for now. Some firmware versions require LAN Only mode plus Developer Mode for controls.",
+                    "Normal LAN-only pairing: enter the printer IP, serial number and the access code shown on the printer. Live status, notifications, controls, AMS, the SD-card library and the A1/P1 camera work directly. Some firmware versions require LAN Only mode plus Developer Mode for controls; X1 cameras and print history need Bambuddy.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
