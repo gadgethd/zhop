@@ -74,3 +74,11 @@ These are larger API changes, not local tangles. They remain on the table but we
 
 - 93 unit tests still pass after the refactor; no disabled or flaky tests were found.
 - No comment restated implementation. The two security/protocol comments in `PrivateNetworkInterceptor` and the Moonraker webcam-origin note describe external constraints and were kept.
+
+### Third pass — 2026-12-06 (widget and connection stability)
+
+- The active-print widget renders every active job, not just the first, and shows printer rows in the quiet state on shorter widgets.
+- Widget redraws now use a trailing update and force a redraw when the printer/job state changes, so a burst of snapshots cannot leave the widget showing the previous job for up to 30 minutes.
+- Bambuddy no longer emits CONNECTING before every three-second status poll; camera snapshot/stream failures are optional and no longer take a healthy printer offline.
+- Moonraker WebSockets use a 20-second ping interval and a normal-close backoff, reducing reconnect churn.
+- Fleet cards distinguish initial CONNECTING from Ready instead of showing both at once.

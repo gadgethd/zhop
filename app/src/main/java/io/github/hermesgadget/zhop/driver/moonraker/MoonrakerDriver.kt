@@ -51,7 +51,11 @@ class MoonrakerDriver(
     private val wsClient: OkHttpClient = LanHttp.configure(
         OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS),
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            // Klipper/Moonraker can drop an idle WebSocket during long prints
+            // or a quiet period. Ping frames keep NAT and proxy state alive
+            // and give OkHttp a failure signal before the next status update.
+            .pingInterval(20, TimeUnit.SECONDS),
     ).addNetworkInterceptor(io.github.hermesgadget.zhop.core.net.PrivateNetworkInterceptor()).build(),
 ) : PrinterDriver {
     override val type: DriverType = DriverType.MOONRAKER
@@ -109,6 +113,9 @@ class MoonrakerDriver(
                 )
                 attempt = 0
                 webSocketUpdates(profile, objects, initialStatus, webcams).collect { emit(it) }
+                // A normal server-side close used to loop straight back into a
+                // new CONNECTING state. Give the printer a moment before retrying.
+                delay(backoffMillis(1))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

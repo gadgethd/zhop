@@ -89,18 +89,29 @@ class BambuddyDriver(
             return@flow
         }
         var attempt = 0
+        var connected = false
         while (currentCoroutineContext().isActive) {
             try {
-                emit(offline(profile, "Connecting to Bambuddy", ConnectionStatus.CONNECTING))
+                // Only announce the initial connection. Emitting CONNECTING
+                // before every 3-second poll made healthy Bambu printers flap
+                // through OFFLINE/CONNECTING on the dashboard and widgets.
+                if (!connected) {
+                    emit(offline(profile, "Connecting to Bambuddy", ConnectionStatus.CONNECTING))
+                }
                 val status = client.get(profile, apiKey, "/api/v1/printers/$printerId/status").jsonObject
-                val camera = cameraUrl(profile, apiKey)
+                // A camera endpoint can be unavailable while the printer is
+                // perfectly healthy. Do not turn that into a whole-printer
+                // offline event; the status snapshot is the source of truth.
+                val camera = runCatching { cameraUrl(profile, apiKey) }.getOrNull()
                 val stream = runCatching { cameraStreamUrl(profile, apiKey) }.getOrNull()
                 emit(BambuddyMapper.map(profile, status, camera, stream))
+                connected = true
                 attempt = 0
                 delay(3_000)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                connected = false
                 emit(offline(profile, e.message ?: "Bambuddy unreachable"))
                 attempt += 1
                 delay(backoffMillis(attempt))
