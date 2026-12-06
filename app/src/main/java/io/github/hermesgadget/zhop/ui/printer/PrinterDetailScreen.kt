@@ -1,0 +1,205 @@
+package io.github.hermesgadget.zhop.ui.printer
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.core.model.Capability
+import io.github.hermesgadget.zhop.core.model.PrinterCommand
+import io.github.hermesgadget.zhop.core.model.PrinterState
+import io.github.hermesgadget.zhop.ui.components.StateChip
+import io.github.hermesgadget.zhop.ui.rememberAppViewModel
+
+private enum class DetailTab(val title: String) {
+    OVERVIEW("Overview"),
+    CONTROLS("Controls"),
+    FILES("Files"),
+    JOBS("Jobs"),
+    MATERIALS("Materials"),
+    CONSOLE("Console"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PrinterDetailScreen(
+    printerId: String,
+    keepScreenAwake: Boolean = false,
+    onBack: () -> Unit,
+    viewModel: PrinterDetailViewModel = rememberAppViewModel(key = printerId) {
+        PrinterDetailViewModel(it.repository, it.fileGateway, printerId)
+    },
+) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    val console by viewModel.console.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    DisposableEffect(keepScreenAwake, snapshot.state) {
+        view.keepScreenOn = keepScreenAwake && snapshot.state == PrinterState.PRINTING
+        onDispose { view.keepScreenOn = false }
+    }
+
+    val tabs = remember(snapshot.capabilities, profile?.driver) {
+        buildList {
+            add(DetailTab.OVERVIEW)
+            add(DetailTab.CONTROLS)
+            add(DetailTab.FILES)
+            if (Capability.HISTORY in snapshot.capabilities) add(DetailTab.JOBS)
+            if (Capability.AMS in snapshot.capabilities) add(DetailTab.MATERIALS)
+            if (Capability.CONSOLE in snapshot.capabilities) add(DetailTab.CONSOLE)
+        }
+    }
+    var selectedTabName by rememberSaveable { mutableStateOf(DetailTab.OVERVIEW.name) }
+    val selectedTab = tabs.firstOrNull { it.name == selectedTabName } ?: tabs.first()
+    LaunchedEffect(tabs, selectedTabName) {
+        if (tabs.none { it.name == selectedTabName }) selectedTabName = tabs.first().name
+    }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { snackbar.showSnackbar(it) }
+    }
+
+    var confirmStop by remember { mutableStateOf(false) }
+    var confirmEstop by remember { mutableStateOf(false) }
+    var showSystem by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                title = {
+                    Text(profile?.name ?: "Printer", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
+                actions = {
+                    StateChip(snapshot, Modifier.padding(end = 8.dp))
+                    val refreshAction: (() -> Unit)? = when (selectedTab) {
+                        DetailTab.CONTROLS -> {
+                            { viewModel.loadPins(); viewModel.loadPowerDevices(); viewModel.loadBedMesh() }
+                        }
+                        DetailTab.FILES -> viewModel::refreshFiles
+                        DetailTab.JOBS -> {
+                            { viewModel.loadJobs(); viewModel.loadTimelapses() }
+                        }
+                        DetailTab.MATERIALS -> viewModel::loadSpoolman
+                        else -> null
+                    }
+                    refreshAction?.let { onRefresh ->
+                        IconButton(onClick = onRefresh) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                        }
+                    }
+                    IconButton(onClick = { showSystem = true }) {
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = "System and maintenance")
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            val largeText = LocalConfiguration.current.fontScale >= 1.15f
+            if (largeText) {
+                PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(selectedTab), edgePadding = 0.dp) {
+                    tabs.forEach { tab ->
+                        Tab(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTabName = tab.name },
+                            text = { Text(tab.title, maxLines = 1) },
+                        )
+                    }
+                }
+            } else {
+                PrimaryTabRow(selectedTabIndex = tabs.indexOf(selectedTab)) {
+                    tabs.forEach { tab ->
+                        Tab(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTabName = tab.name },
+                            text = { Text(tab.title, maxLines = 1, softWrap = false, fontSize = 12.sp) },
+                        )
+                    }
+                }
+            }
+            when (selectedTab) {
+                DetailTab.OVERVIEW -> PrinterOverviewContent(profile, snapshot)
+                DetailTab.CONTROLS -> PrinterControlsContent(
+                    viewModel = viewModel,
+                    snapshot = snapshot,
+                    onStop = { confirmStop = true },
+                    onEstop = { confirmEstop = true },
+                )
+                DetailTab.FILES -> PrinterFilesContent(viewModel, profile, snapshot, snackbar)
+                DetailTab.JOBS -> PrinterJobsContent(viewModel, snapshot, snackbar)
+                DetailTab.MATERIALS -> PrinterMaterialsContent(viewModel, snapshot)
+                DetailTab.CONSOLE -> PrinterConsoleContent(console, viewModel::sendConsole)
+            }
+        }
+    }
+
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("Stop this print?") },
+            text = { Text("The print will be cancelled and cannot be resumed. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmStop = false
+                    viewModel.execute(PrinterCommand.Cancel)
+                }) { Text("Stop print") }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep printing") } },
+        )
+    }
+
+    if (confirmEstop) {
+        AlertDialog(
+            onDismissRequest = { confirmEstop = false },
+            title = { Text("Emergency stop?") },
+            text = { Text("This immediately stops the machine. Only use it if something is wrong.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmEstop = false
+                    viewModel.execute(PrinterCommand.EmergencyStop)
+                }) { Text("Emergency stop") }
+            },
+            dismissButton = { TextButton(onClick = { confirmEstop = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showSystem) {
+        PrinterSystemSheet(viewModel, snapshot) { showSystem = false }
+    }
+}

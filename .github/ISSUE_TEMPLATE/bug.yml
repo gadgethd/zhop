@@ -1,0 +1,36 @@
+name: Bug report
+description: Something is broken or a printer does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please remove serial numbers, access codes, and private IPs before posting.
+  - type: input
+    id: version
+    attributes:
+      label: Zhop version
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: driver
+    attributes:
+      label: Driver
+      options: [Moonraker, Bambu Lab (LAN), Bambuddy, More than one, Neither]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Remove secrets and personal information.

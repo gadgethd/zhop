@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zhop</string>
+    <string name="widget_name">Zhop fleet</string>
+    <string name="widget_description">Live fleet status and the current print, with a layout that adapts to the widget size.</string>
+    <string name="widget_printer_name">Zhop printer</string>
+    <string name="widget_printer_description">A focused widget for one printer, with configurable per-widget selection.</string>
+    <string name="widget_active_name">Zhop active print</string>
+    <string name="widget_active_description">Large progress view for whichever printer is currently printing.</string>
+</resources>
