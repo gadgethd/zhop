@@ -1,15 +1,20 @@
 package io.github.hermesgadget.zhop.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.MainActivity
@@ -19,6 +24,12 @@ import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterMessage
 import io.github.hermesgadget.zhop.core.model.PrinterState
+import io.github.hermesgadget.zhop.core.model.SpoolmanStatus
+import io.github.hermesgadget.zhop.core.notifications.LowSpoolOutcome
+import io.github.hermesgadget.zhop.core.notifications.NotificationAvailability
+import io.github.hermesgadget.zhop.core.notifications.NotificationEvent
+import io.github.hermesgadget.zhop.core.notifications.NotificationPolicy
+import io.github.hermesgadget.zhop.core.notifications.ResolvedNotificationSettings
 import io.github.hermesgadget.zhop.ui.components.SnapshotLoader
 import io.github.hermesgadget.zhop.widget.WidgetPublisher
 import io.github.hermesgadget.zhop.widget.WidgetState
@@ -41,9 +52,10 @@ class PrinterMonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var monitorJob: Job? = null
     private val lastStates = mutableMapOf<String, PrinterState>()
-    private val lastProgress = mutableMapOf<String, Int>()
     private val lastMessages = mutableMapOf<String, String?>()
     private val lastStatusMessages = mutableMapOf<String, String?>()
+    private val lastSpoolmanChecks = mutableMapOf<String, Long>()
+    private val notificationPolicy = NotificationPolicy()
     @Volatile private var settings = AppSettings()
     private var settingsJob: Job? = null
     private lateinit var widgetPublisher: WidgetPublisher
@@ -92,34 +104,39 @@ class PrinterMonitorService : Service() {
         val previousMessage = lastMessages.put(snapshot.printerId, severeMessage)
         val statusMessage = statusMessage(snapshot)
         val previousStatus = lastStatusMessages.put(snapshot.printerId, statusMessage)
-        val notify = settings
+        val notify = notificationPolicy.resolve(
+            settings,
+            settings.printerNotificationOverrides[snapshot.printerId],
+        )
 
         if (stateChanged) {
             when (snapshot.state) {
                 PrinterState.PRINTING -> {
                     if (previousState == PrinterState.PAUSED) {
-                        if (notify.notifyPrintPaused) {
+                        if (notify.printPaused) {
                             notifyEvent(name, "Print resumed", snapshot, NotificationEvent.RESUMED)
                         }
                     } else {
-                        lastProgress[snapshot.printerId] = 0
-                        if (notify.notifyPrintStarted) {
+                        notificationPolicy.resetProgress(snapshot.printerId)
+                        if (notify.printStarted) {
                             notifyEvent(name, "Print started", snapshot, NotificationEvent.STARTED)
                         }
                     }
                 }
-                PrinterState.PAUSED -> if (notify.notifyPrintPaused) {
+                PrinterState.PAUSED -> if (notify.printPaused) {
                     notifyEvent(name, "Print paused", snapshot, NotificationEvent.PAUSED)
                 }
                 PrinterState.FINISHED -> {
+                    notificationPolicy.resetProgress(snapshot.printerId)
                     cancelProgress(snapshot.printerId)
-                    if (notify.notifyPrintFinished) {
+                    if (notify.printFinished) {
                         notifyEvent(name, "Print finished", snapshot, NotificationEvent.FINISHED)
                     }
                 }
                 PrinterState.FAILED -> {
+                    notificationPolicy.resetProgress(snapshot.printerId)
                     cancelProgress(snapshot.printerId)
-                    if (notify.notifyErrors) {
+                    if (notify.errors) {
                         notifyEvent(
                             name,
                             failureMessage ?: "Print failed",
@@ -138,32 +155,29 @@ class PrinterMonitorService : Service() {
         if (!stateChanged && previousState != null && severeMessage != null &&
             severeMessage != previousMessage && snapshot.isOnline
         ) {
-            if (notify.notifyErrors) {
+            if (notify.errors) {
                 notifyEvent(name, severeMessage, snapshot, NotificationEvent.ERROR)
             }
         } else if (!stateChanged && previousState != null && statusMessage != null &&
-            statusMessage != previousStatus && snapshot.isOnline && notify.notifyStatusMessages
+            statusMessage != previousStatus && snapshot.isOnline && notify.statusMessages
         ) {
             notifyEvent(name, statusMessage, snapshot, NotificationEvent.STATUS)
         }
 
         if (snapshot.state !in setOf(PrinterState.PRINTING, PrinterState.PREPARING, PrinterState.PAUSED)) {
-            cancelProgress(snapshot.printerId)
+            notificationPolicy.resetProgress(snapshot.printerId)
         }
 
         if (snapshot.state == PrinterState.PRINTING) {
-            val step = notify.progressNotifyStep.coerceIn(5, 50)
             val percent = ((snapshot.job?.progress ?: 0f) * 100).toInt().coerceIn(0, 99)
-            val bucket = percent / step * step
-            val previousBucket = lastProgress.put(snapshot.printerId, bucket)
-            if (notify.notifyProgress && previousBucket != null &&
-                bucket > previousBucket && bucket >= step && bucket < 100
-            ) {
-                notifyEvent(name, "$percent% complete", snapshot, NotificationEvent.PROGRESS)
+            notificationPolicy.progressAlert(snapshot.printerId, percent, notify)?.let { alert ->
+                notifyEvent(name, "${alert.percent}% complete", snapshot, NotificationEvent.PROGRESS)
             }
         } else {
-            lastProgress[snapshot.printerId] = 0
+            notificationPolicy.resetProgress(snapshot.printerId)
         }
+
+        checkLowSpool(snapshot, notify)
     }
 
     private fun updateSummary(snapshots: List<PrinterSnapshot>) {
@@ -312,27 +326,116 @@ class PrinterMonitorService : Service() {
         event: NotificationEvent,
         highPriority: Boolean = false,
     ) {
-        if (snapshot.state == PrinterState.OFFLINE) return
+        if (!snapshot.isOnline) return
         scope.launch {
             val options = settings
-            if (!eventEnabled(event, options)) return@launch
-            val bitmap = if (options.notifyCameraImage) cameraBitmap(snapshot) else null
+            val resolved = notificationPolicy.resolve(
+                options,
+                options.printerNotificationOverrides[snapshot.printerId],
+            )
+            if (!notificationPolicy.shouldPost(event, resolved, availability(), quietNow(options))) {
+                return@launch
+            }
+            val bitmap = if (resolved.cameraImage) cameraBitmap(snapshot) else null
             // Do not post a stale progress/start card if the printer moved on
             // while the camera frame was downloading. Terminal events are still
             // delivered if the driver briefly reports FINISHED before IDLE.
             val terminal = event == NotificationEvent.FINISHED || event == NotificationEvent.ERROR
             if (!terminal && lastStates[snapshot.printerId] != snapshot.state) return@launch
-            postNotification(name, text, snapshot, event, bitmap, highPriority)
+            postNotification(name, text, snapshot, event, bitmap, highPriority, resolved)
         }
     }
 
-    private fun eventEnabled(event: NotificationEvent, options: AppSettings): Boolean = when (event) {
-        NotificationEvent.STARTED -> options.notifyPrintStarted
-        NotificationEvent.PAUSED, NotificationEvent.RESUMED -> options.notifyPrintPaused
-        NotificationEvent.FINISHED -> options.notifyPrintFinished
-        NotificationEvent.ERROR -> options.notifyErrors
-        NotificationEvent.STATUS -> options.notifyStatusMessages
-        NotificationEvent.PROGRESS -> options.notifyProgress
+    /**
+     * AMS percentages are checked on every poll; the policy deduplicates by
+     * printer/tray/threshold. Spoolman is queried only when AMS supplies no
+     * percentage, at most once per [SPOOLMAN_CHECK_INTERVAL_MS], because the
+     * monitor sees many status updates per minute.
+     *
+     * A missing AMS or an offline Spoolman leaves the low-spool state unknown;
+     * it never changes the printer's reported state or marks it offline.
+     */
+    private fun checkLowSpool(snapshot: PrinterSnapshot, resolved: ResolvedNotificationSettings) {
+        if (!resolved.lowSpoolEnabled || !snapshot.isOnline) return
+        val hasAmsPercentage = snapshot.ams.any { unit ->
+            unit.trays.any { tray -> tray.exists && tray.remainingPercent in PERCENT_RANGE }
+        }
+        if (hasAmsPercentage) {
+            deliverLowSpool(snapshot, null, resolved)
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val previous = lastSpoolmanChecks[snapshot.printerId] ?: 0L
+        if (now - previous < SPOOLMAN_CHECK_INTERVAL_MS) return
+        lastSpoolmanChecks[snapshot.printerId] = now
+
+        val repository = (application as ZhopApplication).container.repository
+        scope.launch {
+            val spoolman = runCatching { repository.spoolman(snapshot.printerId) }.getOrNull()
+                ?: return@launch
+            val latest = settings
+            val current = notificationPolicy.resolve(
+                latest,
+                latest.printerNotificationOverrides[snapshot.printerId],
+            )
+            if (!current.lowSpoolEnabled || !snapshot.isOnline) return@launch
+            deliverLowSpool(snapshot, spoolman, current)
+        }
+    }
+
+    private fun deliverLowSpool(
+        snapshot: PrinterSnapshot,
+        spoolman: SpoolmanStatus?,
+        resolved: ResolvedNotificationSettings,
+    ) {
+        // Gate before recording dedupe state: a muted, quiet or permissionless
+        // monitor must not consume the one alert for this tray/threshold.
+        val canDeliver = notificationPolicy.shouldPost(
+            NotificationEvent.LOW_SPOOL,
+            resolved,
+            availability(),
+            quietNow(settings),
+        )
+        if (!canDeliver) return
+        val decision = notificationPolicy.evaluateLowSpool(
+            snapshot.printerId,
+            notificationPolicy.readings(snapshot, spoolman),
+            resolved,
+        )
+        if (decision.outcome != LowSpoolOutcome.ALERT) return
+        val repository = (application as ZhopApplication).container.repository
+        val name = repository.profile(snapshot.printerId)?.name ?: "Printer"
+        val summary = decision.alerts.joinToString(" · ") { alert ->
+            val material = alert.material ?: "Filament"
+            "$material ${alert.label} ${alert.percent}% (threshold ${alert.threshold}%)"
+        }
+        postNotification(
+            name,
+            "Low filament: $summary",
+            snapshot,
+            NotificationEvent.LOW_SPOOL,
+            null,
+            false,
+            resolved,
+        )
+    }
+
+    private fun availability(): NotificationAvailability {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        return NotificationAvailability(
+            permissionGranted = granted,
+            notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled(),
+        )
+    }
+
+    private fun quietNow(options: AppSettings): Boolean {
+        val now = java.time.LocalTime.now()
+        return notificationPolicy.isQuietHours(options.quietHours, now.hour * 60 + now.minute)
     }
 
     private fun postNotification(
@@ -342,7 +445,9 @@ class PrinterMonitorService : Service() {
         event: NotificationEvent,
         bitmap: Bitmap?,
         highPriority: Boolean,
+        resolved: ResolvedNotificationSettings,
     ) {
+        if (!notificationPolicy.shouldPost(event, resolved, availability(), quietNow(settings))) return
         val manager = getSystemService(NotificationManager::class.java)
         val pending = PendingIntent.getActivity(
             this,
@@ -446,10 +551,6 @@ class PrinterMonitorService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private enum class NotificationEvent {
-        STARTED, PAUSED, RESUMED, FINISHED, ERROR, STATUS, PROGRESS
-    }
-
     companion object {
         const val CHANNEL_SUMMARY = "zhop_monitor"
         const val CHANNEL_EVENTS = "zhop_events"
@@ -458,6 +559,8 @@ class PrinterMonitorService : Service() {
         const val ACTION_RESUME = "io.github.hermesgadget.zhop.RESUME"
         const val EXTRA_PRINTER_ID = "printer_id"
         private const val SUMMARY_ID = 1001
+        private const val SPOOLMAN_CHECK_INTERVAL_MS = 10 * 60 * 1000L
+        private val PERCENT_RANGE = 0..100
         private val ERROR_HINTS = listOf(
             "error", "fail", "fault", "blocked", "jammed", "runout", "thermal",
             "shutdown", "emergency", "stuck", "spaghetti", "abort", "heater",
