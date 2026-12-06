@@ -5,6 +5,8 @@ import io.github.hermesgadget.zhop.ui.addprinter.PrinterPairing
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.coroutines.Continuation
@@ -49,6 +51,63 @@ class PrinterPairingTest {
         pairing.setSerial("serial-b")
         pairing.save(); runCurrent()
         assertFalse(pairing.state.value.canSave)
+    }
+
+    @Test fun `discovery saves only selected printers with their own connection options`() = runTest {
+        val discovered = listOf("one", "two", "three").mapIndexed { index, id ->
+            DiscoveredPrinter(id, id, driverOptions = buildJsonObject { put("printerId", index + 1) })
+        }
+        val saves = mutableListOf<Pair<List<PrinterProfile>, String?>>()
+        var nextId = 0
+        val pairing = PrinterPairing(
+            this, { _, _ -> ProbeResult(true, discoveredPrinters = discovered) },
+            { profiles, key -> saves += profiles to key; true }, { "id-${nextId++}" }, { 12 },
+        )
+        pairing.setDriver(DriverType.BAMBUDDY)
+        pairing.setUrl("http://fixture.invalid")
+        pairing.setApiKey("fixture-key")
+        pairing.test()
+        runCurrent()
+        discovered.forEach { pairing.toggleSelected(it.externalId) }
+        pairing.toggleSelected("not-discovered")
+        pairing.save()
+        runCurrent()
+        assertFalse(pairing.state.value.canSave)
+        assertTrue(saves.isEmpty())
+
+        pairing.toggleSelected("two")
+        pairing.toggleSelected("three")
+        pairing.save()
+        runCurrent()
+        val (profiles, key) = saves.single()
+        assertEquals(listOf("two", "three"), profiles.map { it.name })
+        assertEquals(discovered.drop(1).map { it.driverOptions }, profiles.map { it.driverOptions })
+        assertEquals(listOf(12, 13), profiles.map { it.sortOrder })
+        assertEquals("fixture-key", key)
+    }
+
+    @Test fun `failed secure save keeps verified input available for a retry`() = runTest {
+        val saves = mutableListOf<Pair<String, String?>>()
+        val pairing = PrinterPairing(this, { _, _ -> ProbeResult(true) }, { profiles, key ->
+            saves += profiles.single().baseUrl to key
+            saves.size == 2
+        }, { "id" }, { 0 })
+        pairing.setUrl("http://fixture.invalid")
+        pairing.setApiKey("fixture-key")
+        pairing.test()
+        runCurrent()
+        pairing.save()
+        runCurrent()
+        assertTrue(pairing.state.value.canSave)
+        assertNotNull(pairing.state.value.error)
+        assertFalse(pairing.state.value.saved)
+
+        pairing.save()
+        runCurrent()
+        assertEquals(List(2) { "http://fixture.invalid" to "fixture-key" }, saves)
+        assertTrue(pairing.state.value.saved)
+        assertNull(pairing.state.value.error)
+        assertEquals("", pairing.state.value.apiKey)
     }
 
     @Test fun `name editing preserves verification and save uses a single snapshot`() = runTest {

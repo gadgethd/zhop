@@ -75,6 +75,37 @@ class FolderBrowserTest {
         assertEquals(listOf(fileA), browser.state.value.files)
     }
 
+    @Test fun `identical rows after refresh do not reauthorize an old confirmation`() = runTest {
+        val rows = FolderContents(listOf(fileA), emptyList())
+        val browser = FolderBrowser("printer", this) { _, _ -> rows }
+        browser.refresh()
+        runCurrent()
+        val previous = browser.state.value.requestId
+        assertNotNull(browser.authorize(previous, listOf(fileA)))
+
+        browser.refresh()
+        runCurrent()
+        assertEquals(rows.files, browser.state.value.files)
+        assertNull(browser.authorize(previous, listOf(fileA)))
+        assertNotNull(browser.authorize(browser.state.value.requestId, listOf(fileA)))
+    }
+
+    @Test fun `folder changes from another printer do not reload the current printer`() = runTest {
+        var reads = 0
+        val browser = FolderBrowser("printer", this) { _, _ ->
+            reads++
+            FolderContents(emptyList(), emptyList())
+        }
+        browser.refresh()
+        runCurrent()
+        val shown = browser.state.value
+        browser.refreshIfAffected(shown.location.copy(printerId = "other"))
+        runCurrent()
+
+        assertEquals(1, reads)
+        assertNotNull(browser.authorize(shown.requestId))
+    }
+
     @Test fun `upload destination cannot silently fall back to the library root`() {
         assertEquals(UploadDestination.Library("a"), UploadDestination.forFolder(DriverType.BAMBUDDY, a))
         assertEquals(UploadDestination.Library("A/B"), UploadDestination.forFolder(DriverType.BAMBU_LAN, b))
