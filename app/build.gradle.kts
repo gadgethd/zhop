@@ -84,6 +84,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     implementation(libs.androidx.datastore.preferences)
+    implementation("androidx.work:work-runtime:2.11.2")
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.glance.appwidget)
 
