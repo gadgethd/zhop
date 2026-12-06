@@ -5,7 +5,11 @@ import io.github.hermesgadget.zhop.ui.printer.FleetPrintOperation
 import io.github.hermesgadget.zhop.ui.printer.FleetPrintState
 import io.github.hermesgadget.zhop.ui.printer.FleetTargetStatus
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -56,6 +60,57 @@ class FleetPrintOperationTest {
         valid = false
         operation.start(choice.id); runCurrent()
         assertEquals(FleetPrintState.Idle, operation.state.value)
+    }
+
+    @Test fun `cancelled operation preserves acknowledgements and separates pending from unsent`() = runTest {
+        val owner = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
+        val sent = mutableListOf<String>()
+        val operation = FleetPrintOperation(owner, { true }) { _, target, _ ->
+            sent += target
+            if (target == "two") awaitCancellation()
+            CommandResult.Success()
+        }
+        try {
+            operation.prepare("source", "Source", file, targets) { true }
+            val choice = operation.state.value as FleetPrintState.Choosing
+            targets.forEach { operation.toggle(choice.id, it.id) }
+            operation.start(choice.id)
+            runCurrent()
+        } finally {
+            owner.cancel()
+        }
+        runCurrent()
+
+        val finished = operation.state.value as FleetPrintState.Submitted
+        assertFalse(finished.running)
+        assertEquals(listOf(FleetTargetStatus.ACKNOWLEDGED, FleetTargetStatus.UNKNOWN, FleetTargetStatus.NOT_SENT),
+            finished.results.map { it.status })
+        assertEquals(listOf("one", "two"), sent)
+    }
+
+    @Test fun `callbacks from a dismissed choice cannot affect a new choice`() = runTest {
+        val sent = mutableListOf<PrintFile>()
+        val operation = FleetPrintOperation(this, { true }) { _, _, request ->
+            sent += request
+            CommandResult.Success()
+        }
+        operation.prepare("source", "Source", file, targets) { true }
+        val old = operation.state.value as FleetPrintState.Choosing
+        operation.dismiss(old.id)
+        val nextFile = PrintFile("next", "next.gcode")
+        operation.prepare("source", "Source", nextFile, targets) { true }
+        val next = operation.state.value as FleetPrintState.Choosing
+        operation.toggle(old.id, "one")
+        assertEquals(emptySet<String>(), (operation.state.value as FleetPrintState.Choosing).selected)
+        operation.toggle(next.id, "one")
+        operation.start(old.id)
+        operation.dismiss(old.id)
+        runCurrent()
+        assertTrue(sent.isEmpty())
+
+        operation.start(next.id)
+        runCurrent()
+        assertEquals(listOf(nextFile), sent)
     }
 
     @Test fun `revoked permission leaves remaining targets unsent`() = runTest {

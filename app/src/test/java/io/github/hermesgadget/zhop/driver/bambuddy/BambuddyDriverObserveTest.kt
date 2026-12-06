@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -78,6 +79,23 @@ class BambuddyDriverObserveTest {
 
         assertEquals("camera-0", first.cameraStreamUrl?.substringAfter("token="))
         assertEquals("camera-1", second.cameraStreamUrl?.substringAfter("token="))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun tokenFailureIsRetriedInsteadOfCachingTheFallback() = runTest {
+        server.enqueue(MockResponse().setBody("""{"connected":true,"state":"IDLE"}"""))
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setBody("""{"connected":true,"state":"IDLE"}"""))
+        server.enqueue(MockResponse().setBody("""{"token":"camera+/=&"}"""))
+
+        val profile = profile()
+        val fallback = driver.observe(profile, null).take(2).toList().last()
+        val recovered = driver.observe(profile, null).take(2).toList().last()
+
+        assertEquals(ConnectionStatus.ONLINE, fallback.connection)
+        assertEquals(server.url("/api/v1/printers/2/camera/stream?fps=4").toString(), fallback.cameraStreamUrl)
+        assertEquals("camera+/=&", recovered.cameraStreamUrl?.toHttpUrl()?.queryParameter("token"))
         assertEquals(4, server.requestCount)
     }
 

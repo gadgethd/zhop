@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
 
 class MoonrakerDriverObserveTest {
     @Test
@@ -90,6 +91,55 @@ class MoonrakerDriverObserveTest {
                 withTimeout(5_000) { MoonrakerDriver().observe(profile(server), null).take(2).toList() }
             }
             assertEquals(listOf(ConnectionStatus.CONNECTING, ConnectionStatus.OFFLINE), snapshots.map { it.connection })
+        }
+    }
+
+    @Test
+    fun malformedStatusObjectCannotBecomeASubscriptionBaseline() {
+        MockWebServer().use { server ->
+            serve(server, onSubscribe = { socket, request ->
+                socket.send("""{"jsonrpc":"2.0","id":${request.getValue("id")},"result":{"status":{"print_stats":{"state":"printing"},"heater_bed":42}}}""")
+            })
+            val snapshots = runBlocking {
+                withTimeout(5_000) { MoonrakerDriver().observe(profile(server), null).take(2).toList() }
+            }
+            assertEquals(listOf(ConnectionStatus.CONNECTING, ConnectionStatus.OFFLINE), snapshots.map { it.connection })
+            assertTrue(snapshots.last().stateMessage.orEmpty().contains("baseline"))
+        }
+    }
+
+    @Test
+    fun reconnectWaitsForItsOwnBaselineAndDoesNotCarryOverThePreviousJob() {
+        val subscriptions = AtomicInteger()
+        MockWebServer().use { server ->
+            serve(server, onSubscribe = { socket, request ->
+                val id = request.getValue("id")
+                when (subscriptions.incrementAndGet()) {
+                    1 -> {
+                        socket.send("""{"jsonrpc":"2.0","id":$id,"result":{"status":{"print_stats":{"state":"printing","filename":"first.gcode"},"virtual_sdcard":{"progress":0.8}}}}""")
+                        socket.close(1000, "Reconnect")
+                    }
+                    2 -> {
+                        socket.send("""{"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"state":"paused"}},1.0]}""")
+                        socket.send("""{"jsonrpc":"2.0","id":$id,"result":{"status":{"print_stats":{"state":"printing","filename":"second.gcode"}}}}""")
+                    }
+                    else -> error("Unexpected extra subscription")
+                }
+            })
+            val snapshots = runBlocking {
+                withTimeout(8_000) { MoonrakerDriver().observe(profile(server), null).take(5).toList() }
+            }
+            assertEquals(
+                listOf(ConnectionStatus.CONNECTING, ConnectionStatus.ONLINE, ConnectionStatus.OFFLINE,
+                    ConnectionStatus.CONNECTING, ConnectionStatus.ONLINE),
+                snapshots.map { it.connection },
+            )
+            assertEquals("first.gcode", snapshots[1].job?.filename)
+            assertEquals(0.8f, snapshots[1].job?.progress)
+            assertEquals(PrinterState.PRINTING, snapshots.last().state)
+            assertEquals("second.gcode", snapshots.last().job?.filename)
+            assertNull(snapshots.last().job?.progress)
+            assertEquals(2, subscriptions.get())
         }
     }
 

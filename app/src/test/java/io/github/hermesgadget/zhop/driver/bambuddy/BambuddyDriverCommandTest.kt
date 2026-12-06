@@ -93,6 +93,31 @@ class BambuddyDriverCommandTest {
     }
 
     @Test
+    fun creationWithoutAQueueIdNeverSendsStart() = runTest {
+        enqueue("""{"success":true}""")
+        enqueue() // Prevent a hang if a regression sends an unexpected start.
+        val file = PrintFile(id = "43", name = "part.gcode.3mf")
+        val result = driver.execute(profile(), null, PrinterCommand.StartFile(file)) as CommandResult.Failure
+
+        assertEquals(FailureKind.BAD_RESPONSE, result.kind)
+        assertTrue(result.message, result.message.contains("Check the Bambuddy queue before trying again"))
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun unreadableStartReplyPreservesTheCreatedItemAsUnconfirmed() = runTest {
+        enqueue("""{"id":7}""")
+        enqueue("not JSON")
+        val file = PrintFile(id = "43", name = "part.gcode.3mf")
+        val result = driver.execute(profile(), null, PrinterCommand.StartFile(file)) as CommandResult.Failure
+
+        assertEquals(FailureKind.BAD_RESPONSE, result.kind)
+        assertTrue(result.message, result.message.contains("Queue item #7"))
+        assertTrue(result.message, result.message.contains("could not confirm the start"))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun rejectedStartPreservesTheQueueItemAndDoesNotRetry() = runTest {
         enqueue("""{"id":7}""")
         server.enqueue(MockResponse().setResponseCode(409).setBody("""{"detail":"Not enough filament"}"""))

@@ -10,6 +10,7 @@ import io.github.hermesgadget.zhop.core.model.Temperature
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -223,6 +224,50 @@ class WidgetStateTest {
         val statuses = cache.presentations(ticks, { currentTime }, { true }).take(2).toList()
             .map { it.printers.single().displayStatus }
         assertEquals(listOf(WidgetStatus.PRINTING, WidgetStatus.STALE), statuses)
+    }
+
+    @Test
+    fun `permission changes suppress then restore a fresh job without a cache rewrite`() = runTest {
+        val now = 600_000L
+        val printer = profile("p", "Printer")
+        val state = WidgetState.from(listOf(printer), mapOf(
+            printer.id to snapshot(printer.id, PrinterState.PRINTING, progress = 0.5f).copy(lastSeenAt = now),
+        ))
+        var allowed = true
+        val ticks = flow {
+            emit(Unit)
+            delay(1.seconds)
+            allowed = false
+            emit(Unit)
+            delay(1.seconds)
+            allowed = true
+            emit(Unit)
+        }
+        val views = flowOf(state).presentations(ticks, { now }, { allowed }).toList()
+
+        assertEquals(listOf(true, false, true), views.map { it.tile.active })
+        assertEquals(listOf(50, null, 50), views.map { it.printers.single().progress })
+        assertEquals(WidgetStatus.PERMISSION_DENIED, views[1].printers.single().displayStatus)
+        assertEquals("Allow local network", views[1].tile.subtitle)
+        assertEquals("Printer · Printing · 50%", views[2].tile.subtitle)
+    }
+
+    @Test
+    fun `contact in the future after a clock correction is not fresh`() {
+        val now = 600_000L
+        val printer = profile("p", "Printer")
+        val contact = snapshot("p", PrinterState.PRINTING, 0.5f, nozzle = 210f, remaining = 300)
+            .copy(lastSeenAt = now + 1)
+        val display = WidgetState.from(listOf(printer), mapOf("p" to contact)).presentation(now)
+        val row = display.printers.single()
+
+        assertEquals(WidgetStatus.STALE, row.displayStatus)
+        assertEquals(PrinterState.PRINTING, row.printerState)
+        assertEquals(now + 1, row.lastSeenAt)
+        assertNull(row.fileName)
+        assertNull(row.nozzle)
+        assertNull(row.remainingSeconds)
+        assertEquals(false, display.tile.active)
     }
 
     @Test

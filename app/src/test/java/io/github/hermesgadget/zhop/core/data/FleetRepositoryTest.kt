@@ -28,15 +28,18 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
@@ -244,6 +247,175 @@ class FleetRepositoryTest {
         assertEquals(ConnectionStatus.ONLINE, f.repo.snapshots.value[a.id]?.connection)
     }
 
+    @Test fun `failed key commit that changed memory does not leave a staged secret`() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(a, "old"))
+        f.staged.failWriteAt = f.staged.writes + 1
+        f.staged.applyFailedWrites = true
+
+        assertFalse(f.repo.saveProfile(a.copy(baseUrl = b.baseUrl), "replacement"))
+        assertEquals(listOf("old"), f.staged.values.values.toList())
+        assertEquals(CommandResult.Success(), f.repo.execute(a.id, PrinterCommand.Pause))
+        assertEquals(listOf(a.baseUrl to "old"), f.driver.commands)
+    }
+
+    @Test fun `cancelled caller does not interrupt an in flight credential transaction`() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(a, "old"))
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        f.store.beforeCommit = { entered.complete(Unit); release.await() }
+        val updated = a.copy(baseUrl = b.baseUrl)
+        val save = async { f.repo.saveProfile(updated, "replacement") }
+        entered.await()
+        save.cancel()
+        release.complete(Unit)
+        save.join()
+
+        assertTrue(save.isCancelled)
+        assertEquals(updated, f.repo.profile(a.id))
+        assertEquals(listOf("replacement"), f.staged.values.values.toList())
+        val reopened = f.open(this)
+        runCurrent()
+        assertEquals(updated, reopened.profile(a.id))
+        assertEquals(CommandResult.Success(), reopened.execute(a.id, PrinterCommand.Pause))
+        assertEquals(listOf(b.baseUrl to "replacement"), f.driver.commands)
+    }
+
+    @Test fun `corrupt credential metadata blocks writes without pruning saved keys`() = runTest {
+        val f = Fixture(this)
+        val raw = preferencesOf(
+            stringPreferencesKey("profiles_json") to """[{"id":"a","name":"A","driver":"MOONRAKER","baseUrl":"http://a.invalid"}]""",
+            stringPreferencesKey("credential_refs_json") to """{"a":"revision""",
+        )
+        f.store.data.value = raw
+        f.legacy.values[a.id] = "legacy"
+        f.staged.values["revision"] = "current"
+        runCurrent()
+
+        assertTrue(f.repo.profiles.value.isEmpty())
+        assertTrue(f.driver.starts.isEmpty())
+        assertFalse(f.repo.saveProfile(b, "new"))
+        assertEquals(raw, f.store.data.value)
+        assertEquals(mapOf(a.id to "legacy"), f.legacy.values)
+        assertEquals(mapOf("revision" to "current"), f.staged.values)
+    }
+
+    @Test fun `new unkeyed profile cannot adopt a leftover legacy key for the same id`() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(b, null)) // Finish startup before simulating a leftover key.
+        f.legacy.values[a.id] = "leftover"
+
+        assertTrue(f.repo.saveProfile(a, null))
+        assertFalse(f.repo.hasSecret(a.id))
+        assertEquals(CommandResult.Success(), f.repo.execute(a.id, PrinterCommand.Pause))
+        assertEquals(listOf(a.baseUrl to null), f.driver.commands)
+    }
+
+    @Test fun `reordering from a stale list preserves a newer endpoint and credential`() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(a, "old"))
+        assertTrue(f.repo.saveProfile(b, null))
+        val staleOrder = listOf(a.copy(sortOrder = 1), b.copy(sortOrder = 0))
+        val updated = a.copy(name = "Updated", baseUrl = "http://updated.invalid")
+        assertTrue(f.repo.saveProfile(updated, "replacement"))
+
+        assertTrue(f.repo.updateProfiles(staleOrder))
+        assertEquals(listOf(staleOrder.last(), updated.copy(sortOrder = 1)), f.repo.profiles.value)
+        assertEquals(CommandResult.Success(), f.repo.execute(a.id, PrinterCommand.Pause))
+        assertEquals(listOf(updated.baseUrl to "replacement"), f.driver.commands)
+    }
+
+    @Test fun `normal end of a current observer drops its online status`() = runTest {
+        val f = Fixture(this)
+        val finish = CompletableDeferred<Unit>()
+        f.driver.beforeEnd = { finish.await() }
+        assertTrue(f.repo.saveProfile(a, null))
+        runCurrent()
+        assertEquals(ConnectionStatus.ONLINE, f.repo.snapshots.value.getValue(a.id).connection)
+
+        finish.complete(Unit)
+        runCurrent()
+        assertEquals(ConnectionStatus.OFFLINE, f.repo.snapshots.value.getValue(a.id).connection)
+    }
+
+    @Test fun `late failure after rebinding the same profile cannot replace the new snapshot`() = runTest {
+        val f = Fixture(this)
+        val fail = CompletableDeferred<Unit>()
+        f.driver.beforeEnd = { key ->
+            if (key == "old") withContext(NonCancellable) { fail.await(); throw IOException("Old transport") }
+            else awaitCancellation()
+        }
+        assertTrue(f.repo.saveProfile(a, "old"))
+        runCurrent()
+        try {
+            assertTrue(f.repo.saveProfile(a, "new"))
+            runCurrent()
+            assertEquals(listOf(a.id to "old", a.id to "new"), f.driver.starts)
+            assertEquals(ConnectionStatus.ONLINE, f.repo.snapshots.value.getValue(a.id).connection)
+        } finally {
+            fail.complete(Unit)
+        }
+        runCurrent()
+        assertEquals(ConnectionStatus.ONLINE, f.repo.snapshots.value.getValue(a.id).connection)
+    }
+
+    @Test fun `fleet print retains its target binding across source download and uses the staged file`() = runTest {
+        val f = Fixture(this)
+        val source = PrintFile("source", "part.gcode")
+        val staged = PrintFile("staged", "fleet-part.gcode")
+        val bytes = "fixture print file".encodeToByteArray()
+        val downloading = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        assertTrue(f.repo.saveProfile(a, "source-key"))
+        assertTrue(f.repo.saveProfile(b, "target-key"))
+        f.driver.download = { profile, key, file ->
+            assertEquals(a.baseUrl to "source-key", profile.baseUrl to key)
+            assertEquals(source, file)
+            downloading.complete(Unit)
+            release.await()
+            bytes
+        }
+        f.driver.stage = { profile, key, file, payload ->
+            assertEquals(b.baseUrl to "target-key", profile.baseUrl to key)
+            assertEquals(source, file)
+            assertArrayEquals(bytes, payload)
+            staged
+        }
+        val printing = async { f.repo.startFleetPrint(a.id, b.id, source) }
+        try {
+            select<Unit> {
+                downloading.onAwait { }
+                printing.onAwait { fail("Fleet print returned before downloading the source: $it") }
+            }
+            val replacement = b.copy(baseUrl = "http://replacement.invalid")
+            assertTrue(f.repo.saveProfile(replacement, "replacement-key"))
+        } finally {
+            release.complete(Unit)
+        }
+
+        assertEquals(CommandResult.Success(), printing.await())
+        assertEquals(listOf(b.baseUrl to "target-key"), f.driver.commands)
+        assertEquals(staged, (f.driver.executed.single() as PrinterCommand.StartFile).file)
+    }
+
+    @Test fun `fleet print never sends start when the target refuses to stage the source file`() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(a, null))
+        assertTrue(f.repo.saveProfile(b, null))
+        f.driver.download = { _, _, _ -> byteArrayOf(1, 2, 3) }
+        val stagedAt = mutableListOf<String>()
+        f.driver.stage = { profile, _, _, _ ->
+            stagedAt += profile.id
+            null
+        }
+
+        val result = f.repo.startFleetPrint(a.id, b.id, PrintFile("source", "part.gcode")) as CommandResult.Failure
+        assertEquals(listOf(b.id), stagedAt)
+        assertEquals(FailureKind.UNSUPPORTED, result.kind)
+        assertTrue(f.driver.commands.isEmpty())
+    }
+
     private class Fixture(scope: TestScope) {
         val store = FaultingStore()
         val legacy = FakePrefs()
@@ -275,6 +447,7 @@ class FleetRepositoryTest {
         val values = mutableMapOf<String, String>()
         var writes = 0
         var failWriteAt = -1
+        var applyFailedWrites = false
         var failRemove = false
         val prefs = proxy<SharedPreferences> { name, args ->
             when (name) {
@@ -289,14 +462,15 @@ class FleetRepositoryTest {
                                 SELF
                             }
                             "commit" -> {
-                                if (changes.values.any { it != null } && ++writes == failWriteAt ||
-                                    changes.values.any { it == null } && failRemove
-                                ) false else {
+                                val writing = changes.values.any { it != null }
+                                val writeFailed = writing && ++writes == failWriteAt
+                                val removeFailed = changes.values.any { it == null } && failRemove
+                                if (!removeFailed && (!writeFailed || applyFailedWrites)) {
                                     for ((key, value) in changes) {
                                         if (value == null) values.remove(key) else values[key] = value
                                     }
-                                    true
                                 }
+                                !writeFailed && !removeFailed
                             }
                             else -> error("Unexpected editor operation: $action")
                         }
@@ -310,6 +484,9 @@ class FleetRepositoryTest {
     private class FakeDriver : PrinterDriver {
         val starts = mutableListOf<Pair<String, String?>>()
         val commands = mutableListOf<Pair<String, String?>>()
+        val executed = mutableListOf<PrinterCommand>()
+        var download: suspend (PrinterProfile, String?, PrintFile) -> ByteArray? = { _, _, _ -> null }
+        var stage: suspend (PrinterProfile, String?, PrintFile, ByteArray) -> PrintFile? = { _, _, _, _ -> null }
         var beforeEnd: suspend (String?) -> Unit = { awaitCancellation() }
         override val type = DriverType.MOONRAKER
         override fun capabilities(profile: PrinterProfile) = emptySet<Capability>()
@@ -321,8 +498,17 @@ class FleetRepositoryTest {
         }
         override suspend fun execute(profile: PrinterProfile, apiKey: String?, command: PrinterCommand): CommandResult {
             commands += profile.baseUrl to apiKey
+            executed += command
             return CommandResult.Success()
         }
+        override suspend fun downloadFile(profile: PrinterProfile, apiKey: String?, file: PrintFile): ByteArray? =
+            download(profile, apiKey, file)
+        override suspend fun stageFileForPrint(
+            profile: PrinterProfile,
+            apiKey: String?,
+            file: PrintFile,
+            bytes: ByteArray,
+        ): PrintFile? = stage(profile, apiKey, file, bytes)
         override suspend fun listFiles(profile: PrinterProfile, apiKey: String?) = emptyList<PrintFile>()
     }
 
