@@ -65,6 +65,7 @@ fun PrinterOverviewContent(
             )
         }
         localTimelapseControls?.invoke()
+        PrinterDiagnosticsCard(profile, snapshot, Modifier.padding(horizontal = 16.dp))
         NowPrinting(snapshot, Modifier.padding(horizontal = 16.dp))
         OverviewDetails(snapshot)
         Spacer(Modifier.height(24.dp))

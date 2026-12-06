@@ -16,6 +16,7 @@ fun PrinterSystemSheet(
     snapshot: PrinterSnapshot,
     onDismiss: () -> Unit,
 ) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
     val maintenance by viewModel.maintenance.collectAsStateWithLifecycle()
     val updates by viewModel.updates.collectAsStateWithLifecycle()
     val loading by viewModel.loadingSystem.collectAsStateWithLifecycle()
@@ -36,6 +37,7 @@ fun PrinterSystemSheet(
             showConfig = true
             viewModel.loadConfig()
         },
+        localMaintenance = profile?.let { printer -> { LocalMaintenanceCard(printer) } },
         onDismiss = onDismiss,
     )
 

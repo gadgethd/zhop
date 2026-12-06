@@ -245,6 +245,16 @@ fun SettingsScreen(
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Text("Temperature overlay", style = MaterialTheme.typography.bodyLarge)
+                            Text("Show nozzle and bed temperatures on the live camera.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = settings.cameraTemperatureOverlayEnabled,
+                            onCheckedChange = viewModel::setCameraTemperatureOverlayEnabled,
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
                             Text("Keep screen awake", style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 "Keep the printer detail screen on while a print is running.",

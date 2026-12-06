@@ -1,5 +1,6 @@
 package io.github.hermesgadget.zhop.service
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.BackoffPolicy
@@ -86,6 +87,8 @@ internal class ScheduledPrinting private constructor(private val context: Contex
     }
 
     companion object {
+        // The singleton deliberately holds only applicationContext; this is process-scoped, not an Activity leak.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: ScheduledPrinting? = null
         fun get(context: Context): ScheduledPrinting = instance ?: synchronized(this) {
             instance ?: ScheduledPrinting(context.applicationContext).also { instance = it }

@@ -26,20 +26,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.ZhopApplication
+import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterState
+import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
 import io.github.hermesgadget.zhop.ui.components.StateChip
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
+import kotlinx.coroutines.launch
 
 private enum class DetailTab(val title: String) {
     OVERVIEW("Overview"),
@@ -63,6 +69,11 @@ internal fun PrinterDetailScreen(
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    val app = LocalContext.current.applicationContext as ZhopApplication
+    val appSettings by app.container.settingsStore.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val timelapsePreferences = appSettings.timelapsePreferences[printerId] ?: TimelapsePreferences()
+    val timelapseState = rememberLocalTimelapseState(printerId, snapshot, timelapsePreferences)
+    val scope = rememberCoroutineScope()
     val console by viewModel.console.collectAsStateWithLifecycle()
     val view = LocalView.current
     DisposableEffect(keepScreenAwake, snapshot.state) {
@@ -155,7 +166,23 @@ internal fun PrinterDetailScreen(
                 }
             }
             when (selectedTab) {
-                DetailTab.OVERVIEW -> PrinterOverviewContent(profile, snapshot)
+                DetailTab.OVERVIEW -> PrinterOverviewContent(
+                    profile = profile,
+                    snapshot = snapshot,
+                    cameraTemperatureOverlayEnabled = appSettings.cameraTemperatureOverlayEnabled,
+                    localTimelapseControls = {
+                        LocalTimelapseControls(
+                            printerId = printerId,
+                            state = timelapseState,
+                            preferences = timelapsePreferences,
+                            onPreferencesChanged = { updated ->
+                                scope.launch {
+                                    app.container.settingsStore.setTimelapsePreferences(printerId, updated)
+                                }
+                            },
+                        )
+                    },
+                )
                 DetailTab.CONTROLS -> PrinterControlsContent(
                     viewModel = viewModel,
                     snapshot = snapshot,

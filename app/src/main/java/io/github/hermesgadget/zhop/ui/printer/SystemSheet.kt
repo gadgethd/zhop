@@ -31,6 +31,7 @@ fun SystemSheet(
     onPerformMaintenance: (MaintenanceItem) -> Unit,
     canShowConfig: Boolean,
     onShowConfig: () -> Unit,
+    localMaintenance: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -95,6 +96,7 @@ fun SystemSheet(
                     }
                 }
             }
+            localMaintenance?.invoke()
             if (canShowConfig) {
                 TextButton(onClick = onShowConfig) { Text("View Klipper config") }
             }

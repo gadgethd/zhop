@@ -170,6 +170,10 @@ class SettingsViewModel(
         viewModelScope.launch { settingsStore.setNotifyCameraImage(enabled) }
     }
 
+    fun setCameraTemperatureOverlayEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setCameraTemperatureOverlayEnabled(enabled) }
+    }
+
     fun movePrinter(id: String, delta: Int) {
         val ordered = profiles.value.sortedBy { it.sortOrder }
         val index = ordered.indexOfFirst { it.id == id }
