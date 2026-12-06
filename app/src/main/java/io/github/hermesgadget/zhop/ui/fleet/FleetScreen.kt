@@ -1,5 +1,7 @@
 package io.github.hermesgadget.zhop.ui.fleet
 
+import io.github.hermesgadget.zhop.BuildConfig
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -122,11 +125,21 @@ fun FleetScreen(
                 }
             }
             when {
-                state.total == 0 -> EmptyState(
-                    title = "No printers yet",
-                    body = "Add a Klipper printer through Moonraker, or import Bambu printers from Bambuddy.",
-                    modifier = Modifier.padding(top = 48.dp),
-                )
+                state.total == 0 -> {
+                    EmptyState(
+                        title = "No printers yet",
+                        body = "Add a Klipper printer through Moonraker, or import Bambu printers from Bambuddy.",
+                        modifier = Modifier.padding(top = 48.dp),
+                    )
+                    if (BuildConfig.DEBUG) {
+                        TextButton(
+                            onClick = viewModel::addDemoPrinter,
+                            modifier = Modifier.padding(horizontal = 32.dp),
+                        ) {
+                            Text("Load demo fleet")
+                        }
+                    }
+                }
                 state.cards.isEmpty() -> {
                     val emptyTitle = when (state.filter) {
                         FleetFilter.ALL -> "No printers in this group"

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hermesgadget.zhop.core.data.FleetRepository
 import io.github.hermesgadget.zhop.core.model.ConnectionStatus
+import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 enum class FleetFilter(val label: String) {
     ALL("All"), PRINTING("Printing"), IDLE("Idle"), OFFLINE("Offline");
@@ -90,6 +93,22 @@ class FleetViewModel(
 
     fun setGroup(id: String?) {
         selectedGroup.value = if (selectedGroup.value == id) null else id
+    }
+
+    /** Debug-only seed used by the screenshot gallery; never shown in release builds. */
+    fun addDemoPrinter() {
+        viewModelScope.launch {
+            repository.saveProfile(
+                PrinterProfile(
+                    id = "demo-a1",
+                    name = "Workshop A1 mini",
+                    driver = DriverType.BAMBU_LAN,
+                    baseUrl = "https://demo.invalid",
+                    driverOptions = buildJsonObject { put("demo", true) },
+                ),
+                apiKey = null,
+            )
+        }
     }
 
     fun togglePause(profile: PrinterProfile, snapshot: PrinterSnapshot) {
