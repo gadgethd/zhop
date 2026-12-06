@@ -4,12 +4,17 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.hermesgadget.zhop.core.data.FileGateway
+import io.github.hermesgadget.zhop.core.data.SettingsStore
+import io.github.hermesgadget.zhop.core.gcode.DocumentMetadata
 import io.github.hermesgadget.zhop.core.gcode.GcodePreview
 import io.github.hermesgadget.zhop.core.gcode.extractGcodeFrom3mf
 import io.github.hermesgadget.zhop.core.gcode.parseGcode
 import io.github.hermesgadget.zhop.core.data.FleetRepository
 import io.github.hermesgadget.zhop.core.model.CommandResult
+import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.FilePreview
+import io.github.hermesgadget.zhop.core.model.PrintReadiness
+import io.github.hermesgadget.zhop.core.model.PrintReadinessResult
 import io.github.hermesgadget.zhop.core.model.HistoryEntry
 import io.github.hermesgadget.zhop.core.model.Macro
 import io.github.hermesgadget.zhop.core.model.MaintenanceItem
@@ -26,7 +31,13 @@ import io.github.hermesgadget.zhop.core.model.SpoolmanStatus
 import io.github.hermesgadget.zhop.core.model.StartOptions
 import io.github.hermesgadget.zhop.core.model.Timelapse
 import io.github.hermesgadget.zhop.core.model.UpdateInfo
+import io.github.hermesgadget.zhop.core.preflight.PrintPreflight
+import io.github.hermesgadget.zhop.core.preflight.configuredNumber
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -69,6 +80,9 @@ class PrinterDetailViewModel(
     private val _gcodeViewer = MutableStateFlow<GcodeViewerState>(GcodeViewerState.Idle)
     val gcodeViewer: StateFlow<GcodeViewerState> = _gcodeViewer
     private var gcodeJob: Job? = null
+    // Reuse only metadata from an already opened preview, scoped to the exact folder generation and file.
+    private data class InspectedFile(val requestId: Long, val file: PrintFile, val document: DocumentMetadata)
+    private var inspectedFile: InspectedFile? = null
     private var printedFilesLoaded = false
     private var loadingPrintedFiles = false
     private var pendingDownload: PrintFile? = null
@@ -221,8 +235,22 @@ class PrinterDetailViewModel(
                 _gcodeViewer.value = GcodeViewerState.Failed(file, "This file is too large to preview on the phone.")
                 return@launch
             }
-            val text = withContext(Dispatchers.Default) {
-                if (file.name.endsWith(".3mf", true)) extractGcodeFrom3mf(bytes) else bytes.decodeToString()
+            val (document, text) = withContext(Dispatchers.Default) {
+                val sourceName = file.path ?: file.name
+                val archive = sourceName.endsWith(".3mf", true) ||
+                    // Bambuddy may provide only a human-readable title. ZIP local entry signature.
+                    (bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte() &&
+                        bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte())
+                val metadata = when {
+                    archive -> DocumentMetadata.read("plate.3mf", bytes.inputStream())
+                    sourceName.endsWith(".gcode", true) -> DocumentMetadata.read(sourceName, bytes.inputStream())
+                    else -> DocumentMetadata()
+                }
+                val gcode = if (archive) extractGcodeFrom3mf(bytes) else bytes.decodeToString()
+                metadata to gcode
+            }
+            if (browser.authorize(requestId, listOf(file)) != null) {
+                inspectedFile = InspectedFile(requestId, file, document)
             }
             if (text == null) {
                 _gcodeViewer.value = GcodeViewerState.Failed(file, "No G-code plate was found in this 3MF archive.")
@@ -469,8 +497,64 @@ class PrinterDetailViewModel(
         repository.execute(printerId, command)
     }
 
+    /** Legacy confirmation path, until the integration call site uses the readiness dialog overload. */
     fun startFile(requestId: Long, file: PrintFile, options: StartOptions) {
-        if (browser.authorize(requestId, listOf(file)) != null) execute(PrinterCommand.StartFile(file, options))
+        if (browser.authorize(requestId, listOf(file)) == null) return
+        val report = PrintPreflight.evaluate(file, repository.profile(printerId), repository.snapshots.value[printerId],
+            documentFor(requestId, file), options)
+        if (report.status == PrintReadiness.BLOCKED) {
+            _events.tryEmit(report.reasons.first())
+            return
+        }
+        execute(PrinterCommand.StartFile(file, options))
+    }
+
+    internal suspend fun preparePrintStart(requestId: Long, file: PrintFile, settings: SettingsStore?): PrintStartReview {
+        val selected = repository.profile(printerId).takeIf { browser.authorize(requestId, listOf(file)) != null }
+        val document = documentFor(requestId, file)
+        val online = repository.snapshots.value[printerId]?.isOnline == true
+        return coroutineScope {
+            val config = async {
+                if (online && selected?.driver == DriverType.MOONRAKER) {
+                    withTimeoutOrNull(3_000) { repository.configuration(printerId) }
+                } else null
+            }
+            val inventory = async {
+                if (online && selected != null && selected.driver != DriverType.BAMBU_LAN &&
+                    !document.metadata.materials.isNullOrEmpty()
+                ) {
+                    withTimeoutOrNull(3_000) { repository.spoolman(printerId) } ?: SpoolmanStatus()
+                } else SpoolmanStatus()
+            }
+            val threshold = async { withTimeoutOrNull(3_000) { settings?.settings?.first()?.lowSpoolThresholdPercent } }
+            val configuration = config.await()
+            PrintStartReview(
+                requestId, file, selected, document,
+                configuredNumber(configuration, "extruder", "nozzle_diameter"),
+                configuredNumber(configuration, "extruder", "max_temp"),
+                configuredNumber(configuration, "heater_bed", "max_temp"),
+                inventory.await(), threshold.await(),
+            )
+        }
+    }
+
+    private fun documentFor(requestId: Long, file: PrintFile): DocumentMetadata = inspectedFile
+        ?.takeIf { it.requestId == requestId && it.file == file }?.document ?: DocumentMetadata()
+
+    /** Repeat file authorization and assess the latest printer snapshot at confirmation time. */
+    internal fun confirmPrintStart(
+        review: PrintStartReview,
+        options: StartOptions,
+        displayed: PrintReadinessResult,
+        acknowledged: Boolean,
+    ): Boolean {
+        if (browser.authorize(review.requestId, listOf(review.file)) == null ||
+            review.printer == null || repository.profile(printerId) != review.printer
+        ) return false
+        val latest = review.evaluate(repository.snapshots.value[printerId], options)
+        return review.approval.submit(displayed, latest, acknowledged) {
+            execute(PrinterCommand.StartFile(review.file, options))
+        }
     }
 
     internal fun prepareFleetPrint(requestId: Long, file: PrintFile, operation: FleetPrintOperation) {

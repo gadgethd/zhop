@@ -14,16 +14,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.model.PrintFile
+import io.github.hermesgadget.zhop.core.model.PrintReadiness
+import io.github.hermesgadget.zhop.core.model.PrintReadinessResult
 import io.github.hermesgadget.zhop.core.model.StartOptions
 
 @Composable
@@ -35,41 +41,115 @@ fun StartPrintDialog(
     onDismiss: () -> Unit,
     onStart: (StartOptions) -> Unit,
 ) {
-    var options by remember { mutableStateOf(StartOptions(useAms = hasAms)) }
+    StartPrintDialogBody(file, isBambu, isBambuLan, hasAms, onDismiss,
+        reportFor = null, onStart = { options, _, _ -> onStart(options); true })
+}
+
+/** Integration overload: review the selected file before sending any start request. */
+@Composable
+internal fun StartPrintDialog(
+    file: PrintFile,
+    requestId: Long,
+    viewModel: PrinterDetailViewModel,
+    isBambu: Boolean,
+    isBambuLan: Boolean = false,
+    hasAms: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val settings = (LocalContext.current.applicationContext as? ZhopApplication)?.container?.settingsStore
+    val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    var review by remember(requestId, file, viewModel) { mutableStateOf<PrintStartReview?>(null) }
+    LaunchedEffect(requestId, file, viewModel, settings) {
+        review = viewModel.preparePrintStart(requestId, file, settings)
+    }
+    StartPrintDialogBody(
+        file, isBambu, isBambuLan, hasAms, onDismiss,
+        reportFor = { options -> review?.evaluate(snapshot, options) },
+        onStart = { options, shown, acknowledged ->
+            val prepared = review
+            if (prepared != null && shown != null && viewModel.confirmPrintStart(prepared, options, shown, acknowledged)) {
+                onDismiss()
+                true
+            } else false
+        },
+    )
+}
+
+@Composable
+private fun StartPrintDialogBody(
+    file: PrintFile,
+    isBambu: Boolean,
+    isBambuLan: Boolean,
+    hasAms: Boolean,
+    onDismiss: () -> Unit,
+    reportFor: ((StartOptions) -> PrintReadinessResult?)?,
+    onStart: (StartOptions, PrintReadinessResult?, Boolean) -> Boolean,
+) {
+    var chosen by remember(file) { mutableStateOf(StartOptions(useAms = hasAms)) }
+    val options = if (!hasAms && isBambu) chosen.copy(useAms = false) else chosen
+    val report = reportFor?.invoke(options)
+    val requiresAcknowledgement = report?.status in setOf(PrintReadiness.WARNING, PrintReadiness.UNKNOWN)
+    var acknowledged by remember(file, options, report) { mutableStateOf(false) }
+    var changed by remember(file, options, report) { mutableStateOf(false) }
+    val showReadiness = reportFor != null
+    val canStart = !showReadiness || report?.permitsStart(acknowledged) == true
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Start print?") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(file.name, style = MaterialTheme.typography.bodyLarge)
+                if (showReadiness) PrintReadinessDetails(report)
+                if (changed) Text("The printer or file changed. Review the latest checks, or reopen this dialog.")
                 if (isBambu) {
                     Text(
                         if (isBambuLan) "Zhop will start this file directly on the printer."
                         else "Bambuddy will queue and start this file.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OptionRow("Bed levelling", options.bedLevelling) { options = options.copy(bedLevelling = it) }
-                    OptionRow("Flow calibration", options.flowCalibration) { options = options.copy(flowCalibration = it) }
+                    OptionRow("Bed levelling", options.bedLevelling) { chosen = options.copy(bedLevelling = it) }
+                    OptionRow("Flow calibration", options.flowCalibration) { chosen = options.copy(flowCalibration = it) }
                     OptionRow("Vibration calibration", options.vibrationCalibration) {
-                        options = options.copy(vibrationCalibration = it)
+                        chosen = options.copy(vibrationCalibration = it)
                     }
                     if (hasAms) {
-                        OptionRow("Use AMS", options.useAms) { options = options.copy(useAms = it) }
+                        OptionRow("Use AMS", options.useAms) { chosen = options.copy(useAms = it) }
                     }
                 } else {
                     Text("Moonraker will start this file on the printer.", style = MaterialTheme.typography.bodySmall)
                 }
+                if (requiresAcknowledgement) {
+                    OptionRow("I checked the printer and want to start anyway", acknowledged) { acknowledged = it }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onStart(options) }) { Text("Start") } },
+        confirmButton = {
+            TextButton(
+                enabled = canStart,
+                onClick = {
+                    if (!onStart(options, report, acknowledged)) {
+                        changed = true
+                        acknowledged = false
+                    }
+                },
+            ) { Text(if (requiresAcknowledgement) "Start anyway" else "Start") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
 @Composable
 private fun OptionRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
         Text(label)
     }
 }

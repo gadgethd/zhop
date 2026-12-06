@@ -1,0 +1,51 @@
+{
+  "0700200000020001": {
+    "title": "AMS spool ran out",
+    "likelyCause": "The first AMS slot no longer detects filament.",
+    "suggestedAction": "Check the spool in AMS slot 1 and fit more of the matching filament.",
+    "severity": "WARNING",
+    "documentationUrl": "https://wiki.bambulab.com/en/x1/troubleshooting/hmscode/0700_2000_0002_0001"
+  },
+  "1200200000020001": {
+    "title": "AMS Lite spool ran out",
+    "likelyCause": "The printer reports that the spool in AMS Lite slot 1 is empty.",
+    "suggestedAction": "Check that slot and replace the spool with the same type of filament.",
+    "severity": "WARNING",
+    "documentationUrl": "https://wiki.bambulab.com/en/A1/troubleshooting/hmscode/1200_2000_0002_0001"
+  },
+  "07008011": {
+    "title": "AMS filament ran out",
+    "likelyCause": "The active AMS spool no longer has filament to feed.",
+    "suggestedAction": "Find the active slot and fit a matching spool before resuming.",
+    "severity": "WARNING",
+    "documentationUrl": "https://wiki.bambulab.com/en/hms/error-code"
+  },
+  "12008011": {
+    "title": "AMS filament ran out",
+    "likelyCause": "The printer reports that the active AMS spool is empty.",
+    "suggestedAction": "Fit more matching filament in the slot indicated by the printer.",
+    "severity": "WARNING",
+    "documentationUrl": "https://wiki.bambulab.com/en/hms/error-code"
+  },
+  "03008004": {
+    "title": "Filament ran out",
+    "likelyCause": "The printer stopped detecting filament during the job.",
+    "suggestedAction": "Check which spool was in use and reload the same material.",
+    "severity": "WARNING",
+    "documentationUrl": "https://wiki.bambulab.com/en/hms/error-code"
+  },
+  "03008008": {
+    "title": "Nozzle temperature problem",
+    "likelyCause": "The printer stopped because it could not verify the nozzle temperature.",
+    "suggestedAction": "Let the hotend cool and follow the printer’s temperature fault guidance before trying again.",
+    "severity": "ERROR",
+    "documentationUrl": "https://wiki.bambulab.com/en/hms/error-code"
+  },
+  "07008010": {
+    "title": "AMS motor overloaded",
+    "likelyCause": "A spool or tangle may be preventing the filament from moving.",
+    "suggestedAction": "Check that the spool turns freely and the filament is not crossed or trapped.",
+    "severity": "ERROR",
+    "documentationUrl": "https://wiki.bambulab.com/en/hms/error-code"
+  }
+}
