@@ -3,14 +3,22 @@ package io.github.hermesgadget.zhop.ui.printer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -26,24 +34,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.core.macros.MacroUsage
 import io.github.hermesgadget.zhop.core.model.Macro
+import io.github.hermesgadget.zhop.core.model.MacroPreferences
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MacroSheet(
     macros: List<Macro>,
     loading: Boolean,
     onDismiss: () -> Unit,
     onRun: (Macro, Map<String, String>) -> Unit,
+    preferences: MacroPreferences = MacroPreferences(),
+    onPreferencesChanged: (MacroPreferences) -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf<Macro?>(null) }
+    var localPreferences by remember(preferences) { mutableStateOf(preferences) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    fun updatePreferences(updated: MacroPreferences) {
+        localPreferences = updated
+        onPreferencesChanged(updated)
+    }
+
+    fun run(macro: Macro, parameters: Map<String, String>) {
+        updatePreferences(MacroUsage.recordRun(localPreferences, macro.name))
+        onRun(macro, parameters)
+        onDismiss()
+    }
+
+    fun select(macro: Macro) {
+        if (macro.parameters.isEmpty()) run(macro, emptyMap()) else pending = macro
+    }
+
+    // Unchanged discovery rule: hide underscore-prefixed macros unless the user is searching.
     val filtered = macros.filter {
         (query.isNotBlank() || !it.name.startsWith("_")) &&
             (query.isBlank() || it.name.contains(query, ignoreCase = true) ||
                 it.description?.contains(query, ignoreCase = true) == true)
     }
+    val recent = if (query.isBlank()) MacroUsage.recentMacros(filtered, localPreferences) else emptyList()
 
     pending?.let { macro ->
         MacroParameterDialog(
@@ -51,8 +82,7 @@ fun MacroSheet(
             onDismiss = { pending = null },
             onRun = { params ->
                 pending = null
-                onRun(macro, params)
-                onDismiss()
+                run(macro, params)
             },
         )
     }
@@ -61,7 +91,7 @@ fun MacroSheet(
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Text("Macros", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Tap to run. Macros with parameters ask for values first.",
+                "Tap to run. Star a macro to pin it to the top of its group.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -72,56 +102,112 @@ fun MacroSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             )
-            if (loading && macros.isEmpty()) {
-                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
-            } else if (filtered.isEmpty()) {
-                Text("No matching macros", modifier = Modifier.padding(24.dp))
-            } else {
-                LazyColumn {
-                    val grouped = filtered.groupBy { it.group.ifBlank { "Default" } }
-                    grouped.forEach { (group, groupMacros) ->
-                        item(key = "group-$group") {
-                            Text(
-                                group,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                            )
-                        }
-                        items(groupMacros, key = { it.name }) { macro ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    if (macro.parameters.isEmpty()) {
-                                        onRun(macro, emptyMap())
-                                        onDismiss()
-                                    } else {
-                                        pending = macro
-                                    }
-                                }.padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(macro.name, style = MaterialTheme.typography.bodyLarge)
-                                    macro.description?.let {
-                                        Text(
-                                            it,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                                if (macro.parameters.isNotEmpty()) {
-                                    Text("params", style = MaterialTheme.typography.labelSmall)
-                                }
+            when {
+                loading && macros.isEmpty() -> {
+                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
+                }
+                macros.isEmpty() -> {
+                    Text(
+                        "No macros are available on this printer.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+                filtered.isEmpty() -> {
+                    Text(
+                        if (query.isBlank()) "No visible macros on this printer."
+                        else "No macros match \"$query\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                }
+                else -> {
+                    if (recent.isNotEmpty()) {
+                        Text(
+                            "Recent",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            recent.forEach { macro ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { select(macro) },
+                                    label = { Text(macro.name) },
+                                )
                             }
                         }
                     }
-                    item { Text("", modifier = Modifier.padding(24.dp)) }
+                    LazyColumn {
+                        // Existing Macro.group sections are preserved; MacroUsage only orders within them.
+                        MacroUsage.groupedForDisplay(filtered, localPreferences).forEach { group ->
+                            item(key = "group-${group.name}") {
+                                Text(
+                                    group.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                                )
+                            }
+                            items(group.macros, key = { it.name }) { macro ->
+                                MacroRow(
+                                    macro = macro,
+                                    favourite = MacroUsage.isFavourite(localPreferences, macro.name),
+                                    onSelect = { select(macro) },
+                                    onToggleFavourite = {
+                                        updatePreferences(MacroUsage.toggleFavourite(localPreferences, macro.name))
+                                    },
+                                )
+                            }
+                        }
+                        item { Text("", modifier = Modifier.padding(24.dp)) }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MacroRow(
+    macro: Macro,
+    favourite: Boolean,
+    onSelect: () -> Unit,
+    onToggleFavourite: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(macro.name, style = MaterialTheme.typography.bodyLarge)
+            macro.description?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (macro.parameters.isNotEmpty()) {
+            Text("params", style = MaterialTheme.typography.labelSmall)
+        }
+        IconButton(onClick = onToggleFavourite) {
+            Icon(
+                if (favourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                contentDescription = if (favourite) {
+                    "Remove ${macro.name} from favourites"
+                } else {
+                    "Favourite ${macro.name}"
+                },
+                tint = if (favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

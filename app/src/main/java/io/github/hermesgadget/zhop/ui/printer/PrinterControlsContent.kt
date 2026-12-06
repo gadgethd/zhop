@@ -42,18 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hermesgadget.zhop.core.model.Capability
+import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PowerDevice
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterState
 import io.github.hermesgadget.zhop.core.model.TemperaturePreset
+import io.github.hermesgadget.zhop.core.presets.CustomPresets
+import io.github.hermesgadget.zhop.core.presets.toStartCommands
 import io.github.hermesgadget.zhop.ui.components.SectionCard
-
-private val DefaultTemperaturePresets = listOf(
-    TemperaturePreset("pla", "PLA", 210, 60),
-    TemperaturePreset("petg", "PETG", 240, 80),
-    TemperaturePreset("abs", "ABS", 250, 100),
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,6 +59,10 @@ fun PrinterControlsContent(
     snapshot: PrinterSnapshot,
     onStop: () -> Unit,
     onEstop: () -> Unit,
+    customTemperaturePresets: List<TemperaturePreset> = emptyList(),
+    onCustomTemperaturePresetsChanged: (List<TemperaturePreset>) -> Unit = {},
+    macroPreferences: MacroPreferences = MacroPreferences(),
+    onMacroPreferencesChanged: (MacroPreferences) -> Unit = {},
 ) {
     val pins by viewModel.pins.collectAsStateWithLifecycle()
     val loadingPins by viewModel.loadingPins.collectAsStateWithLifecycle()
@@ -98,7 +99,12 @@ fun PrinterControlsContent(
         }
 
         if (Capability.TEMPERATURES in snapshot.capabilities) {
-            TemperatureSection(snapshot, viewModel::execute)
+            TemperatureSection(
+                snapshot = snapshot,
+                customPresets = customTemperaturePresets,
+                onCustomPresetsChanged = onCustomTemperaturePresetsChanged,
+                onCommand = viewModel::execute,
+            )
         }
 
         if (Capability.SPEED in snapshot.capabilities) {
@@ -186,6 +192,8 @@ fun PrinterControlsContent(
             loading = loadingMacros,
             onDismiss = { showMacros = false },
             onRun = viewModel::runMacro,
+            preferences = macroPreferences,
+            onPreferencesChanged = onMacroPreferencesChanged,
         )
     }
 
@@ -292,21 +300,44 @@ private fun QuickActions(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TemperatureSection(snapshot: PrinterSnapshot, onCommand: (PrinterCommand) -> Unit) {
+private fun TemperatureSection(
+    snapshot: PrinterSnapshot,
+    customPresets: List<TemperaturePreset>,
+    onCustomPresetsChanged: (List<TemperaturePreset>) -> Unit,
+    onCommand: (PrinterCommand) -> Unit,
+) {
+    var managingPresets by remember { mutableStateOf(false) }
+    var shownPresets by remember(customPresets) { mutableStateOf(customPresets) }
+
     SectionCard("Temperatures") {
-        Text("Presets", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DefaultTemperaturePresets.forEach { preset ->
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Presets", style = MaterialTheme.typography.labelLarge)
+            TextButton(onClick = { managingPresets = true }) {
+                Text(if (shownPresets.isEmpty()) "Add preset" else "Manage")
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            CustomPresets.all(shownPresets).forEach { preset ->
                 FilterChip(
                     selected = false,
-                    onClick = {
-                        onCommand(PrinterCommand.SetNozzleTarget(preset.nozzle))
-                        onCommand(PrinterCommand.SetBedTarget(preset.bed))
-                        preset.customGcode?.let { onCommand(PrinterCommand.RunGcode(it)) }
-                    },
+                    onClick = { preset.toStartCommands().forEach(onCommand) },
                     label = { Text("${preset.name} ${preset.nozzle}/${preset.bed}") },
                 )
             }
+        }
+        if (shownPresets.isEmpty()) {
+            Text(
+                "Add a preset for filament or temperatures you use often.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         snapshot.temperatures.filter { it.label == "Nozzle" || it.label == "Bed" }.forEach { temperature ->
             TemperatureControl(
@@ -322,6 +353,17 @@ private fun TemperatureSection(snapshot: PrinterSnapshot, onCommand: (PrinterCom
                 },
             )
         }
+    }
+
+    if (managingPresets) {
+        TemperaturePresetsSheet(
+            customPresets = shownPresets,
+            onSave = { updated ->
+                shownPresets = updated
+                onCustomPresetsChanged(updated)
+            },
+            onDismiss = { managingPresets = false },
+        )
     }
 }
 
