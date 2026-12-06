@@ -28,19 +28,26 @@ import io.github.hermesgadget.zhop.core.model.SpoolmanStatus
 import io.github.hermesgadget.zhop.core.model.StartOptions
 import io.github.hermesgadget.zhop.core.model.Timelapse
 import io.github.hermesgadget.zhop.core.model.UpdateInfo
+import io.github.hermesgadget.zhop.driver.api.DriverException
 import io.github.hermesgadget.zhop.driver.api.PrinterDriver
 import io.github.hermesgadget.zhop.driver.api.PrinterSession
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import java.util.logging.Logger
 
 data class BackupImportResult(
     val imported: Int = 0,
@@ -50,60 +57,160 @@ data class BackupImportResult(
     val error: String? = null,
 )
 
-class FleetRepository(
+class FleetRepository internal constructor(
     private val profileStore: ProfileStore,
     private val secretStore: SecretStore,
     drivers: List<PrinterDriver>,
+    scope: CoroutineScope,
+    private val storageDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    constructor(profileStore: ProfileStore, secretStore: SecretStore, drivers: List<PrinterDriver>) :
+        this(profileStore, secretStore, drivers, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
     private val driversByType = drivers.associateBy { it.type }
-    private val sessions = FleetSessions(drivers, secretStore)
-
-    val profiles: StateFlow<List<PrinterProfile>> = profileStore.profiles
-        .stateIn(scope, SharingStarted.Eagerly, emptyList())
-
+    private val sessions = FleetSessions(drivers, scope)
+    private val configuration = Mutex()
+    @Volatile private var active = emptyMap<String, FleetEntry>()
+    private val _profiles = MutableStateFlow<List<PrinterProfile>>(emptyList())
+    val profiles: StateFlow<List<PrinterProfile>> = _profiles.asStateFlow()
     val snapshots: StateFlow<Map<String, PrinterSnapshot>> = sessions.snapshots
 
     init {
-        scope.launch {
-            profiles.collect { current -> sessions.sync(current) }
+        scope.launch(storageDispatcher) {
+            configuration.withLock {
+                val stored = try {
+                    profileStore.load()
+                } catch (_: IOException) {
+                    logger.warning("Could not load saved printer configuration")
+                    return@withLock
+                }
+                publish(stored)
+                reportCleanup(secretStore.prune(stored))
+            }
         }
     }
 
-    fun profile(id: String): PrinterProfile? = profiles.value.firstOrNull { it.id == id }
+    private fun publish(stored: StoredFleet) {
+        val fleet = stored.profiles.associate { profile ->
+            profile.id to FleetEntry(profile, secretStore.read(profile.id, stored.credentialRefs[profile.id]))
+        }
+        active = fleet
+        sessions.reconcile(fleet)
+        _profiles.value = stored.profiles
+    }
 
-    fun capabilities(id: String): Set<Capability> = sessionFor(id)?.capabilities ?: emptySet()
+    fun profile(id: String): PrinterProfile? = active[id]?.profile
 
-    private fun sessionFor(id: String): PrinterSession? {
-        val profile = profile(id) ?: return null
-        val driver = driversByType[profile.driver] ?: return null
-        return driver.bind(profile, secretStore.get(id))
+    fun capabilities(id: String): Set<Capability> {
+        val entry = active[id] ?: return emptySet()
+        return if (entry.credential.failureMessage == null) sessionFor(entry)?.capabilities.orEmpty()
+        else driversByType[entry.profile.driver]?.capabilities(entry.profile).orEmpty()
+    }
+
+    private fun sessionFor(entry: FleetEntry?): PrinterSession? {
+        entry ?: return null
+        val problem = entry.credential.failureMessage
+        if (problem != null) throw DriverException(problem, FailureKind.AUTH)
+        return driversByType[entry.profile.driver]?.bind(entry.profile, entry.credential.valueOrNull)
     }
 
     suspend fun saveProfile(profile: PrinterProfile, apiKey: String?): Boolean {
-        if (!apiKey.isNullOrBlank() && !secretStore.put(profile.id, apiKey)) return false
-        val saved = profileStore.save(profile)
-        if (saved) sessions.sync(this.profiles.value)
-        return saved
+        // A save already issued for an existing row must not undo a concurrent deletion.
+        val wasPresent = profile.id in active
+        return saveEntries(listOf(BackupPrinter(profile, apiKey)), requireExisting = wasPresent).committed
     }
 
-    suspend fun saveProfiles(profiles: List<PrinterProfile>, apiKey: String?): Boolean {
-        if (!apiKey.isNullOrBlank()) {
-            val written = profiles.mapNotNull { profile ->
-                if (secretStore.put(profile.id, apiKey)) null else profile.id
+    suspend fun saveProfiles(profiles: List<PrinterProfile>, apiKey: String?): Boolean =
+        saveEntries(profiles.map { BackupPrinter(it, apiKey) }).committed
+
+    /** The only current caller reorders rows. Merge order only, never stale profile fields or IDs. */
+    suspend fun updateProfiles(profiles: List<PrinterProfile>): Boolean = mutate { current, _ ->
+        val order = profiles.associate { it.id to it.sortOrder }
+        if (!current.profiles.map { it.id }.containsAll(order.keys)) throw Rejected(MutationFailure.MISSING)
+        current.copy(profiles = current.profiles.map { it.copy(sortOrder = order[it.id] ?: it.sortOrder) })
+    }.committed
+
+    private suspend fun saveEntries(
+        entries: List<BackupPrinter>,
+        requireExisting: Boolean = false,
+    ): MutationResult = mutate { current, staged ->
+        val profiles = current.profiles.associateBy { it.id }.toMutableMap()
+        val refs = current.credentialRefs.toMutableMap()
+        for ((profile, suppliedKey) in entries.associateBy { it.profile.id }.values) {
+            val exists = profile.id in profiles
+            if (requireExisting && !exists) throw Rejected(MutationFailure.MISSING)
+            val key = suppliedKey?.takeIf { it.isNotBlank() }
+            if (key != null) {
+                val revision = UUID.randomUUID().toString()
+                // SharedPreferences can update its memory even when commit() returns false.
+                staged += revision
+                if (!secretStore.stage(revision, key)) throw Rejected(MutationFailure.CREDENTIAL)
+                refs[profile.id] = revision
+            } else if (!exists) {
+                refs[profile.id] = "" // A new row never adopts a left-over legacy key by ID.
             }
-            if (written.isNotEmpty()) {
-                written.forEach { secretStore.remove(it) }
-                return false
+            profiles[profile.id] = profile
+        }
+        StoredFleet(profiles.values.toList(), refs)
+    }
+
+    private enum class MutationFailure(val message: String) {
+        CREDENTIAL("A saved key could not be written"),
+        CORRUPT("Saved printer configuration is corrupt"),
+        STORAGE("Saved printer configuration could not be written"),
+        MISSING("Printer no longer exists"),
+    }
+
+    private class Rejected(val failure: MutationFailure) : Exception()
+    private data class MutationResult(val failure: MutationFailure? = null, val cleanupComplete: Boolean = true) {
+        val committed: Boolean get() = failure == null
+    }
+
+    /** The DataStore edit is the commit point. Only unreferenced encrypted slots are ever retired. */
+    private suspend fun mutate(transform: (StoredFleet, MutableList<String>) -> StoredFleet): MutationResult =
+        withContext(storageDispatcher) {
+            configuration.withLock {
+                // Once staging starts, finish the transaction and publish even if the caller leaves its screen.
+                withContext(NonCancellable) {
+                    val staged = mutableListOf<String>()
+                    val retired = mutableListOf<Pair<String, String?>>()
+                    var failure: MutationFailure? = null
+                    val committed = try {
+                        profileStore.update { before ->
+                            val after = transform(before, staged)
+                            val afterIds = after.profiles.map { it.id }.toSet()
+                            before.profiles.forEach { old ->
+                                val ref = before.credentialRefs[old.id]
+                                if (old.id !in afterIds || ref != after.credentialRefs[old.id]) retired += old.id to ref
+                            }
+                            after
+                        }
+                    } catch (e: Rejected) {
+                        failure = e.failure
+                        null
+                    } catch (_: CorruptProfiles) {
+                        failure = MutationFailure.CORRUPT
+                        null
+                    } catch (_: IOException) {
+                        failure = MutationFailure.STORAGE
+                        null
+                    }
+                    if (committed != null) publish(committed)
+                    val obsolete = if (committed == null) staged.map { "" to it } else retired
+                    var clean = true
+                    for ((id, ref) in obsolete) if (!secretStore.retire(id, ref)) clean = false
+                    reportCleanup(clean)
+                    MutationResult(failure, clean)
+                }
             }
         }
-        val saved = profileStore.saveAll(profiles)
-        if (saved) sessions.sync(profiles)
-        return saved
+
+    private fun reportCleanup(clean: Boolean) {
+        if (!clean) logger.warning("Could not erase all inactive encrypted printer keys; cleanup will retry at startup")
     }
 
-    suspend fun updateProfiles(profiles: List<PrinterProfile>) {
-        profileStore.saveAll(profiles)
+    private companion object {
+        val logger: Logger = Logger.getLogger(FleetRepository::class.java.name)
     }
 
     fun exportBackup(
@@ -111,13 +218,11 @@ class FleetRepository(
         settings: BackupSettings,
         includeSecrets: Boolean,
     ): String {
+        val fleet = active
         val backup = FleetBackup(
             exportedAt = Instant.now().toString(),
-            printers = profiles.value.map { profile ->
-                BackupPrinter(
-                    profile = profile,
-                    apiKey = if (includeSecrets) secretStore.get(profile.id) else null,
-                )
+            printers = fleet.values.map { (profile, credential) ->
+                BackupPrinter(profile, if (includeSecrets) credential.valueOrNull else null)
             },
             groups = groups,
             settings = settings,
@@ -137,36 +242,37 @@ class FleetRepository(
         if (backup.version > 1) {
             return BackupImportResult(error = "This backup needs a newer version of Zhop.")
         }
-        var imported = 0
-        backup.printers.forEach { entry ->
-            val profile = entry.profile
-            if (profile.id.isBlank() || profile.name.isBlank() || profile.baseUrl.isBlank()) return@forEach
-            if (!saveProfile(profile, entry.apiKey)) {
-                return BackupImportResult(error = "Secure storage is unavailable; no passwords were imported.")
-            }
-            imported += 1
+        val entries = backup.printers
+        if (entries.any { it.profile.id.isBlank() || it.profile.name.isBlank() || it.profile.baseUrl.isBlank() } ||
+            entries.distinctBy { it.profile.id }.size != entries.size
+        ) return BackupImportResult(error = "The backup contains invalid or duplicate printer records.")
+
+        val result = saveEntries(entries)
+        result.failure?.let {
+            return BackupImportResult(error = "${it.message}. No printers were imported.")
         }
         return BackupImportResult(
-            imported = imported,
+            imported = entries.size,
             groups = backup.groups.size,
             groupList = backup.groups,
             settings = backup.settings,
         )
     }
 
-    fun hasSecret(id: String): Boolean = secretStore.get(id) != null
+    fun hasSecret(id: String): Boolean = active[id]?.credential is CredentialRead.Present
 
-    fun clearSecret(id: String): Boolean {
-        val cleared = secretStore.remove(id)
-        if (cleared) sessions.sync(profiles.value)
-        return cleared
-    }
+    suspend fun clearSecret(id: String): Boolean = clearSavedSecret(id)
 
-    suspend fun removeProfile(id: String) {
-        secretStore.remove(id)
-        profileStore.remove(id)
-        sessions.sync(profiles.value)
-    }
+    internal suspend fun clearSavedSecret(id: String): Boolean = mutate { current, _ ->
+        if (current.profiles.none { it.id == id }) throw Rejected(MutationFailure.MISSING)
+        current.copy(credentialRefs = current.credentialRefs + (id to ""))
+    }.let { it.committed && it.cleanupComplete }
+
+    /** Returns whether the profile was removed; any failed key erasure is retried at startup. */
+    suspend fun removeProfile(id: String): Boolean = mutate { current, _ ->
+        if (current.profiles.none { it.id == id }) throw Rejected(MutationFailure.MISSING)
+        StoredFleet(current.profiles.filterNot { it.id == id }, current.credentialRefs - id)
+    }.committed
 
     suspend fun probe(profile: PrinterProfile, apiKey: String?): ProbeResult = withContext(Dispatchers.IO) {
         val driver = driversByType[profile.driver]
@@ -185,8 +291,9 @@ class FleetRepository(
     }
 
     fun fleetTargets(sourceId: String): List<PrinterProfile> {
-        val source = profile(sourceId) ?: return emptyList()
-        return profiles.value
+        val fleet = active
+        val source = fleet[sourceId]?.profile ?: return emptyList()
+        return fleet.values.map { it.profile }
             .filter { it.id != sourceId && it.driver == source.driver && it.visible }
             .sortedBy { it.sortOrder }
     }
@@ -197,23 +304,22 @@ class FleetRepository(
         file: PrintFile,
         options: StartOptions = StartOptions(),
     ): CommandResult = withContext(Dispatchers.IO) {
-        val source = profile(sourceId)
-            ?: return@withContext CommandResult.Failure("Source printer not found")
-        val target = profile(targetId)
-            ?: return@withContext CommandResult.Failure("Target printer not found")
-        if (source.driver != target.driver) {
+        val fleet = active
+        val source = fleet[sourceId] ?: return@withContext CommandResult.Failure("Source printer not found")
+        val target = fleet[targetId] ?: return@withContext CommandResult.Failure("Target printer not found")
+        if (source.profile.driver != target.profile.driver) {
             return@withContext CommandResult.Failure(
                 "Fleet print needs printers on the same driver",
                 FailureKind.UNSUPPORTED,
             )
         }
-        val sourceSession = sessionFor(sourceId)
-            ?: return@withContext CommandResult.Failure("Source printer is unavailable")
-        val targetSession = sessionFor(targetId)
-            ?: return@withContext CommandResult.Failure("Target printer is unavailable")
         runCatching {
+            val sourceSession = sessionFor(source)
+                ?: return@runCatching CommandResult.Failure("Source printer is unavailable")
+            val targetSession = sessionFor(target)
+                ?: return@runCatching CommandResult.Failure("Target printer is unavailable")
             var targetFile = file
-            if (target.id != source.id) {
+            if (targetId != sourceId) {
                 val bytes = sourceSession.downloadFile(file)
                     ?: return@runCatching CommandResult.Failure("Could not download the source file")
                 targetFile = targetSession.stageFileForPrint(file, bytes)
@@ -227,7 +333,7 @@ class FleetRepository(
             if (it is CancellationException) throw it
             CommandResult.Failure(
                 it.message ?: "Fleet print failed",
-                (it as? io.github.hermesgadget.zhop.driver.api.DriverException)?.kind ?: FailureKind.UNKNOWN,
+                (it as? DriverException)?.kind ?: FailureKind.UNKNOWN,
             )
         }
     }
@@ -330,8 +436,7 @@ class FleetRepository(
         fallback: T,
         block: suspend (PrinterSession) -> T,
     ): T = withContext(Dispatchers.IO) {
-        val session = sessionFor(id) ?: return@withContext fallback
-        runCatching { block(session) }
+        runCatching { sessionFor(active[id])?.let { block(it) } ?: fallback }
             .getOrElse { if (it is CancellationException) throw it; fallback }
     }
 
@@ -339,8 +444,7 @@ class FleetRepository(
         id: String,
         block: suspend (PrinterSession) -> T?,
     ): T? = withContext(Dispatchers.IO) {
-        val session = sessionFor(id) ?: return@withContext null
-        runCatching { block(session) }
+        runCatching { sessionFor(active[id])?.let { block(it) } }
             .getOrElse { if (it is CancellationException) throw it; null }
     }
 
@@ -349,13 +453,14 @@ class FleetRepository(
         defaultMessage: String,
         block: suspend (PrinterSession) -> CommandResult,
     ): CommandResult = withContext(Dispatchers.IO) {
-        val session = sessionFor(id)
-            ?: return@withContext CommandResult.Failure("Printer not found")
-        runCatching { block(session) }.getOrElse {
+        runCatching {
+            val session = sessionFor(active[id]) ?: return@runCatching CommandResult.Failure("Printer not found")
+            block(session)
+        }.getOrElse {
             if (it is CancellationException) throw it
             CommandResult.Failure(
                 it.message ?: defaultMessage,
-                (it as? io.github.hermesgadget.zhop.driver.api.DriverException)?.kind ?: FailureKind.UNKNOWN,
+                (it as? DriverException)?.kind ?: FailureKind.UNKNOWN,
             )
         }
     }

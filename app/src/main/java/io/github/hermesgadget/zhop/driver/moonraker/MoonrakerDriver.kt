@@ -20,6 +20,7 @@ import io.github.hermesgadget.zhop.driver.api.DriverException
 import io.github.hermesgadget.zhop.core.net.LanHttp
 import io.github.hermesgadget.zhop.driver.api.PrinterDriver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -29,16 +30,20 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -87,75 +92,113 @@ class MoonrakerDriver(
         var attempt = 0
         while (currentCoroutineContext().isActive) {
             try {
-                emit(offline(profile, ConnectionStatus.CONNECTING, "Connecting to ${profile.baseUrl}"))
-                val objectList = runCatching {
+                emit(offline(profile, ConnectionStatus.CONNECTING, "Connecting to Moonraker"))
+                val objectList = try {
                     client.objects(client.get(profile, apiKey, "/printer/objects/list"))
-                }.getOrDefault(emptyList())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: DriverException) {
+                    if (e.kind == FailureKind.AUTH) throw e
+                    emptyList()
+                }
                 val objects = (BASE_OBJECTS + objectList.filter {
                     it.startsWith("temperature_sensor ") || it.startsWith("filament_switch_sensor ")
                 }).distinct()
-                val initial = client.get(
-                    profile, apiKey, "/printer/objects/query",
-                    objects.associateWith { null },
-                )
-                val initialStatus = client.objectStatus(initial) ?: JsonObject(emptyMap())
-                val webcams = runCatching { webcamInfos(profile, apiKey) }.getOrDefault(emptyList())
-                val webcam = webcams.firstOrNull()
-                emit(
-                    MoonrakerMapper.map(
-                        profile,
-                        initialStatus,
-                        webcam?.snapshotUrl,
-                        webcam?.streamUrl,
-                        webcam?.rotation ?: 0,
-                        webcams = webcams.map { it.toConfig() },
-                    ),
-                )
-                attempt = 0
-                webSocketUpdates(profile, objects, initialStatus, webcams).collect { emit(it) }
-                // A normal server-side close used to loop straight back into a
-                // new CONNECTING state. Give the printer a moment before retrying.
-                delay(backoffMillis(1))
+                val webcams = try {
+                    webcamInfos(profile, apiKey)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                webSocketUpdates(profile, apiKey, objects, webcams).collect {
+                    attempt = 0 // The listener emits only after a valid subscription baseline.
+                    emit(it)
+                }
+                emit(offline(profile, ConnectionStatus.OFFLINE, "Moonraker connection closed"))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emit(offline(profile, ConnectionStatus.OFFLINE, e.message ?: "Printer unreachable"))
-                attempt += 1
-                delay(backoffMillis(attempt))
+                val connection = if ((e as? DriverException)?.kind == FailureKind.AUTH) {
+                    ConnectionStatus.AUTH_ERROR
+                } else {
+                    ConnectionStatus.OFFLINE
+                }
+                emit(offline(profile, connection, e.message ?: "Printer unreachable"))
             }
+            attempt += 1
+            delay(backoffMillis(attempt))
         }
     }.flowOn(Dispatchers.IO)
 
     private fun webSocketUpdates(
         profile: PrinterProfile,
+        apiKey: String?,
         objects: List<String>,
-        initialStatus: JsonObject,
         webcams: List<WebcamInfo>,
     ): Flow<PrinterSnapshot> = callbackFlow {
-        var status = initialStatus
+        var status: JsonObject? = null // Owned by the WebSocket listener thread.
+        val ready = CompletableDeferred<Unit>()
         val webcam = webcams.firstOrNull()
-        val request = Request.Builder().url(client.websocketUrl(profile)).build()
+        val webcamConfigs = webcams.map { it.toConfig() }
+        val base = profile.baseUrl.toHttpUrl()
+        val url = base.newBuilder()
+            .encodedPath(base.encodedPath.trimEnd('/') + "/websocket")
+            .query(null).fragment(null).build()
+        val request = Request.Builder().url(url).apply {
+            if (!apiKey.isNullOrBlank()) header("X-Api-Key", apiKey)
+        }.build()
+
+        fun publish(next: JsonObject): Boolean {
+            val snapshot = try {
+                MoonrakerMapper.map(
+                    profile, next, webcam?.snapshotUrl, webcam?.streamUrl, webcam?.rotation ?: 0,
+                    webcams = webcamConfigs,
+                )
+            } catch (_: IllegalArgumentException) {
+                return false
+            }
+            status = next
+            trySend(snapshot)
+            return true
+        }
+
         val listener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                webSocket.send(subscribeMessage(objects))
+                if (!webSocket.send(subscribeMessage(objects))) {
+                    close(DriverException("Could not send Moonraker subscription", FailureKind.UNREACHABLE))
+                }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
-                when (root["method"]?.jsonPrimitive?.contentOrNull) {
+                if (status == null && root["id"] == JsonPrimitive(SUBSCRIPTION_ID)) {
+                    if ("error" in root) {
+                        val error = root["error"] as? JsonObject
+                        val code = (error?.get("code") as? JsonPrimitive)?.intOrNull
+                        val message = (error?.get("message") as? JsonPrimitive)?.contentOrNull
+                        val authError = code in setOf(401, 403, -32001) ||
+                            message.equals("Unauthorized", ignoreCase = true)
+                        close(if (authError) {
+                            DriverException("Moonraker subscription authorization failed", FailureKind.AUTH)
+                        } else {
+                            DriverException("Moonraker rejected the subscription", FailureKind.BAD_RESPONSE)
+                        })
+                        return
+                    }
+                    val baseline = (root["result"] as? JsonObject)?.get("status") as? JsonObject
+                    if (baseline.isNullOrEmpty() || baseline.values.any { it !is JsonObject } || !publish(baseline)) {
+                        close(DriverException("Moonraker did not return a valid subscription baseline", FailureKind.BAD_RESPONSE))
+                    } else {
+                        ready.complete(Unit)
+                    }
+                    return
+                }
+                when ((root["method"] as? JsonPrimitive)?.contentOrNull) {
                     "notify_status_update" -> {
-                        val update = root["params"]?.jsonArray?.firstOrNull()?.jsonObject ?: return
-                        status = MoonrakerMapper.merge(status, update)
-                        trySend(
-                            MoonrakerMapper.map(
-                                profile,
-                                status,
-                                webcam?.snapshotUrl,
-                                webcam?.streamUrl,
-                                webcam?.rotation ?: 0,
-                                webcams = webcams.map { it.toConfig() },
-                            ),
-                        )
+                        val current = status ?: return
+                        val update = (root["params"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return
+                        publish(MoonrakerMapper.merge(current, update))
                     }
                     "notify_klippy_disconnected" -> {
                         close(DriverException("Klipper disconnected", FailureKind.UNREACHABLE))
@@ -167,7 +210,15 @@ class MoonrakerDriver(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                close(DriverException(t.message ?: "WebSocket failed", FailureKind.UNREACHABLE, t))
+                close(if (response?.code in setOf(401, 403)) {
+                    DriverException("Moonraker WebSocket authorization failed", FailureKind.AUTH, t)
+                } else {
+                    DriverException("Moonraker WebSocket failed", FailureKind.UNREACHABLE, t)
+                })
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -175,7 +226,15 @@ class MoonrakerDriver(
             }
         }
         val socket = wsClient.newWebSocket(request, listener)
-        awaitClose { socket.cancel() }
+        val deadline = launch {
+            if (withTimeoutOrNull(SUBSCRIPTION_TIMEOUT_MS) { ready.await() } == null) {
+                close(DriverException("Moonraker subscription timed out", FailureKind.TIMEOUT))
+            }
+        }
+        awaitClose {
+            deadline.cancel()
+            socket.cancel()
+        }
     }
     override suspend fun execute(
         profile: PrinterProfile,
@@ -290,7 +349,7 @@ class MoonrakerDriver(
     private fun subscribeMessage(objects: List<String>): String = buildJsonObject {
         put("jsonrpc", "2.0")
         put("method", "printer.objects.subscribe")
-        put("id", 1)
+        put("id", SUBSCRIPTION_ID)
         put("params", buildJsonObject {
             put("objects", MoonrakerMapper.subscribeObjects(objects))
         })
@@ -319,6 +378,8 @@ class MoonrakerDriver(
     }
 
     companion object {
+        private const val SUBSCRIPTION_ID = 1
+        private const val SUBSCRIPTION_TIMEOUT_MS = 8_000L
         private val BASE_OBJECTS = listOf(
             "webhooks", "print_stats", "virtual_sdcard",
             "extruder", "heater_bed", "gcode_move", "fan", "display_status", "exclude_object",

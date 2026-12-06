@@ -26,6 +26,7 @@ import io.github.hermesgadget.zhop.core.model.SpoolmanStatus
 import io.github.hermesgadget.zhop.core.model.StartOptions
 import io.github.hermesgadget.zhop.core.model.Timelapse
 import io.github.hermesgadget.zhop.core.model.UpdateInfo
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -52,16 +53,12 @@ class PrinterDetailViewModel(
         .map { it[printerId] ?: PrinterSnapshot(printerId) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PrinterSnapshot(printerId))
 
-    private val _files = MutableStateFlow<List<PrintFile>>(emptyList())
-    val files: StateFlow<List<PrintFile>> = _files
+    private val browser = FolderBrowser(printerId, viewModelScope) { id, folder ->
+        FolderContents(repository.listFiles(id, folder), repository.folders(id, folder))
+    }
+    internal val folder = browser.state
     private val _printedFiles = MutableStateFlow<Set<String>>(emptySet())
     val printedFiles: StateFlow<Set<String>> = _printedFiles
-    private val _folders = MutableStateFlow<List<PrinterFolder>>(emptyList())
-    val folders: StateFlow<List<PrinterFolder>> = _folders
-    private val _folderTrail = MutableStateFlow<List<PrinterFolder>>(emptyList())
-    val folderTrail: StateFlow<List<PrinterFolder>> = _folderTrail
-    private val _loadingFiles = MutableStateFlow(false)
-    val loadingFiles: StateFlow<Boolean> = _loadingFiles
     private val _console = MutableStateFlow<List<String>>(emptyList())
     val console: StateFlow<List<String>> = _console
     private val _previews = MutableStateFlow<List<FilePreview>>(emptyList())
@@ -72,11 +69,14 @@ class PrinterDetailViewModel(
     private val _gcodeViewer = MutableStateFlow<GcodeViewerState>(GcodeViewerState.Idle)
     val gcodeViewer: StateFlow<GcodeViewerState> = _gcodeViewer
     private var gcodeJob: Job? = null
-    private val _fleetPrint = MutableStateFlow(FleetPrintState())
-    val fleetPrint: StateFlow<FleetPrintState> = _fleetPrint
     private var printedFilesLoaded = false
-    private val _pendingDownload = MutableStateFlow<PrintFile?>(null)
-    val pendingDownload: StateFlow<PrintFile?> = _pendingDownload
+    private var loadingPrintedFiles = false
+    private var pendingDownload: PrintFile? = null
+    private var pendingUpload: UploadRequest? = null
+    private var uploading = false
+
+    private data class UploadRequest(val location: FolderLocation, val destination: UploadDestination.Library)
+
     private val _macros = MutableStateFlow<List<Macro>>(emptyList())
     val macros: StateFlow<List<Macro>> = _macros
     private val _loadingMacros = MutableStateFlow(false)
@@ -162,31 +162,31 @@ class PrinterDetailViewModel(
     }
 
     fun refreshFiles() {
-        loadFolder(_folderTrail.value.lastOrNull())
+        browser.refresh()
+        if (!printedFilesLoaded && !loadingPrintedFiles) {
+            loadingPrintedFiles = true
+            viewModelScope.launch {
+                try {
+                    val history = repository.history(printerId, 100)
+                    if (!printedFilesLoaded) {
+                        _printedFiles.value = history.map { it.fileName }.toSet()
+                        printedFilesLoaded = true
+                    }
+                } finally {
+                    loadingPrintedFiles = false
+                }
+            }
+        }
     }
 
-    fun openFolder(folder: PrinterFolder) {
-        _folderTrail.value = _folderTrail.value + folder
-        loadFolder(folder)
-    }
+    fun openFolder(requestId: Long, folder: PrinterFolder) = browser.open(requestId, folder)
 
-    fun goUp() {
-        val trail = _folderTrail.value
-        if (trail.isEmpty()) return
-        _folderTrail.value = trail.dropLast(1)
-        loadFolder(_folderTrail.value.lastOrNull())
-    }
+    fun goUp() = browser.up()
 
-    fun createFolder(name: String) = runAction(null, refresh = { loadFolder(_folderTrail.value.lastOrNull()) }) {
-        repository.createFolder(printerId, _folderTrail.value.lastOrNull(), name)
-    }
-
-    private fun loadFolder(folder: PrinterFolder?) = loadInto(_loadingFiles) {
-        _files.value = repository.listFiles(printerId, folder)
-        _folders.value = repository.folders(printerId, folder)
-        if (!printedFilesLoaded) {
-            _printedFiles.value = repository.history(printerId, 100).map { it.fileName }.toSet()
-            printedFilesLoaded = true
+    fun createFolder(requestId: Long, name: String) {
+        val location = browser.authorize(requestId) ?: return
+        runAction(null, refresh = { browser.refreshIfAffected(location) }) {
+            repository.createFolder(location.printerId, location.folder, name)
         }
     }
 
@@ -202,7 +202,8 @@ class PrinterDetailViewModel(
         }
     }
 
-    fun openGcode(file: PrintFile) {
+    fun openGcode(requestId: Long, file: PrintFile) {
+        if (browser.authorize(requestId, listOf(file)) == null) return
         gcodeJob?.cancel()
         gcodeJob = viewModelScope.launch {
             _gcodeViewer.value = GcodeViewerState.Loading(file)
@@ -329,29 +330,47 @@ class PrinterDetailViewModel(
         execute(PrinterCommand.SetPin(pin.id, value))
     }
 
-    fun deleteFile(file: PrintFile) = runAction(null, refresh = ::refreshFiles) {
-        repository.deleteFile(printerId, file)
+    fun deleteFile(requestId: Long, file: PrintFile) {
+        val location = browser.authorize(requestId, listOf(file)) ?: return
+        runAction(null, refresh = { browser.refreshIfAffected(location) }) {
+            repository.deleteFile(location.printerId, file)
+        }
     }
 
-    fun renameFile(file: PrintFile, newName: String) = runAction(null, refresh = ::refreshFiles) {
-        repository.renameFile(printerId, file, newName)
+    fun renameFile(requestId: Long, file: PrintFile, newName: String) {
+        val location = browser.authorize(requestId, listOf(file)) ?: return
+        runAction(null, refresh = { browser.refreshIfAffected(location) }) {
+            repository.renameFile(location.printerId, file, newName)
+        }
     }
 
-    fun moveFile(file: PrintFile, destination: PrinterFolder?) = runAction(null, refresh = ::refreshFiles) {
-        repository.moveFile(printerId, file, destination)
+    fun moveFile(requestId: Long, file: PrintFile, destination: PrinterFolder?) {
+        val location = browser.authorize(requestId, listOf(file)) ?: return
+        if (destination != null && destination !in folder.value.folders) return
+        runAction(null, refresh = { browser.refreshIfAffected(location, location.copy(folder = destination)) }) {
+            repository.moveFile(location.printerId, file, destination)
+        }
     }
 
-    fun deleteFiles(files: List<PrintFile>) = batchFiles(files, "Deleted") { file ->
-        repository.deleteFile(printerId, file)
+    fun deleteFiles(requestId: Long, files: List<PrintFile>) {
+        val location = browser.authorize(requestId, files) ?: return
+        batchFiles(files, "Deleted", { browser.refreshIfAffected(location) }) { file ->
+            repository.deleteFile(location.printerId, file)
+        }
     }
 
-    fun moveFiles(files: List<PrintFile>, destination: PrinterFolder?) = batchFiles(files, "Moved") { file ->
-        repository.moveFile(printerId, file, destination)
+    fun moveFiles(requestId: Long, files: List<PrintFile>, destination: PrinterFolder?) {
+        val location = browser.authorize(requestId, files) ?: return
+        if (destination != null && destination !in folder.value.folders) return
+        batchFiles(files, "Moved", { browser.refreshIfAffected(location, location.copy(folder = destination)) }) { file ->
+            repository.moveFile(location.printerId, file, destination)
+        }
     }
 
     private fun batchFiles(
         files: List<PrintFile>,
         verb: String,
+        refresh: () -> Unit,
         action: suspend (PrintFile) -> CommandResult,
     ) {
         if (files.isEmpty()) return
@@ -364,7 +383,7 @@ class PrinterDetailViewModel(
                     is CommandResult.Failure -> lastError = result.message
                 }
             }
-            refreshFiles()
+            refresh()
             _events.emit(
                 if (lastError == null) {
                     "$verb $completed file${if (completed == 1) "" else "s"}"
@@ -375,34 +394,64 @@ class PrinterDetailViewModel(
         }
     }
 
-    fun upload(uri: Uri) {
+    fun beginUpload(requestId: Long): Boolean {
+        val location = browser.authorize(requestId) ?: return false
+        if (pendingUpload != null || uploading) return false
+        val driver = repository.profile(location.printerId)?.driver ?: return false
+        val destination = UploadDestination.forFolder(driver, location.folder) as? UploadDestination.Library ?: return false
+        pendingUpload = UploadRequest(location, destination)
+        return true
+    }
+
+    fun upload(uri: Uri?) {
+        val request = pendingUpload ?: return
+        pendingUpload = null
+        if (uri == null) return
+        uploading = true
         viewModelScope.launch {
-            _loadingFiles.value = true
-            val document = withContext(Dispatchers.IO) { fileGateway.read(uri) }
-            if (document == null) {
-                _loadingFiles.value = false
-                _events.emit("Could not read that file, or it is larger than 200 MB.")
-                return@launch
-            }
-            val result = repository.uploadFile(printerId, document.name, document.bytes)
-            _loadingFiles.value = false
-            _events.emit(
+            try {
+                val document = withContext(Dispatchers.IO) {
+                    try {
+                        fileGateway.read(uri)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                if (document == null) {
+                    _events.emit("Could not read that file, or it is larger than 200 MB.")
+                    return@launch
+                }
+                val name = request.destination.uploadName(document.name)
+                if (name == null) {
+                    _events.emit("That document does not have a valid file name.")
+                    return@launch
+                }
+                val result = repository.uploadFile(request.location.printerId, name, document.bytes, request.destination.folder)
                 when (result) {
-                    is CommandResult.Success -> result.message
-                    is CommandResult.Failure -> result.message
-                },
-            )
-            if (result is CommandResult.Success) loadFolder(_folderTrail.value.lastOrNull())
+                    is CommandResult.Success -> {
+                        browser.refreshIfAffected(request.location)
+                        _events.emit(result.message)
+                    }
+                    is CommandResult.Failure -> _events.emit(result.message)
+                }
+            } finally {
+                uploading = false
+            }
         }
     }
 
-    fun beginDownload(file: PrintFile) {
-        _pendingDownload.value = file
+    fun beginDownload(requestId: Long, file: PrintFile): Boolean {
+        if (browser.authorize(requestId, listOf(file)) == null || pendingDownload != null) return false
+        pendingDownload = file
+        return true
     }
 
-    fun downloadTo(uri: Uri) {
-        val file = _pendingDownload.value ?: return
-        _pendingDownload.value = null
+    fun downloadTo(uri: Uri?) {
+        val file = pendingDownload ?: return
+        pendingDownload = null
+        if (uri == null) return
         viewModelScope.launch {
             val bytes = repository.downloadFile(printerId, file)
             if (bytes == null) {
@@ -420,64 +469,16 @@ class PrinterDetailViewModel(
         repository.execute(printerId, command)
     }
 
-    fun startFile(file: PrintFile, options: StartOptions) {
-        execute(PrinterCommand.StartFile(file, options))
+    fun startFile(requestId: Long, file: PrintFile, options: StartOptions) {
+        if (browser.authorize(requestId, listOf(file)) != null) execute(PrinterCommand.StartFile(file, options))
     }
 
-    suspend fun fleetTargets(): List<PrinterProfile> = repository.fleetTargets(printerId)
-
-    suspend fun startFleetPrint(
-        targetId: String,
-        file: PrintFile,
-        options: StartOptions = StartOptions(),
-    ): CommandResult = repository.startFleetPrint(printerId, targetId, file, options)
-
-    fun prepareFleetPrint(file: PrintFile) {
-        viewModelScope.launch {
-            _fleetPrint.value = FleetPrintState(
-                file = file,
-                targets = fleetTargets(),
-                running = false,
-                message = null,
-            )
+    internal fun prepareFleetPrint(requestId: Long, file: PrintFile, operation: FleetPrintOperation) {
+        val location = browser.authorize(requestId, listOf(file)) ?: return
+        val source = repository.profile(location.printerId) ?: return
+        operation.prepare(source.id, source.name, file, repository.fleetTargets(source.id)) {
+            browser.authorize(requestId, listOf(file)) == location
         }
-    }
-
-    fun startFleetPrint(targetIds: Set<String>) {
-        val current = _fleetPrint.value
-        val file = current.file ?: return
-        if (current.running || targetIds.isEmpty()) return
-        viewModelScope.launch {
-            val statuses = targetIds.associateWith { "Waiting" }.toMutableMap()
-            _fleetPrint.value = current.copy(running = true, statuses = statuses.toMap(), message = null)
-            var started = 0
-            var failed = 0
-            targetIds.forEach { targetId ->
-                val name = current.targets.firstOrNull { it.id == targetId }?.name ?: "Printer"
-                statuses[targetId] = "Starting"
-                _fleetPrint.value = _fleetPrint.value.copy(statuses = statuses.toMap())
-                when (val result = repository.startFleetPrint(printerId, targetId, file)) {
-                    is CommandResult.Success -> {
-                        started++
-                        statuses[targetId] = "Started"
-                    }
-                    is CommandResult.Failure -> {
-                        failed++
-                        statuses[targetId] = "Failed: ${result.message}"
-                    }
-                }
-                _fleetPrint.value = _fleetPrint.value.copy(statuses = statuses.toMap())
-            }
-            _fleetPrint.value = _fleetPrint.value.copy(
-                running = false,
-                message = if (failed == 0) "Started on $started printer${if (started == 1) "" else "s"}."
-                else "Started on $started; failed $failed.",
-            )
-        }
-    }
-
-    fun dismissFleetPrint() {
-        if (!_fleetPrint.value.running) _fleetPrint.value = FleetPrintState()
     }
 
     fun sendConsole(script: String) {
@@ -493,12 +494,3 @@ sealed interface GcodeViewerState {
     data class Ready(val file: PrintFile, val preview: GcodePreview) : GcodeViewerState
     data class Failed(val file: PrintFile, val message: String) : GcodeViewerState
 }
-
-
-data class FleetPrintState(
-    val file: PrintFile? = null,
-    val targets: List<PrinterProfile> = emptyList(),
-    val running: Boolean = false,
-    val statuses: Map<String, String> = emptyMap(),
-    val message: String? = null,
-)

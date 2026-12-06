@@ -4,22 +4,27 @@ import android.content.Context
 import android.content.res.Configuration
 import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.unit.ColorProvider
 import io.github.hermesgadget.zhop.ZhopApplication
-import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.data.ThemeMode
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 /**
- * Resolved once per widget update, so every widget follows the in-app theme
+ * Resolved from observable inputs, so every widget follows the in-app theme
  * rather than whatever the launcher/system happens to be using.
  */
 internal data class WidgetAppearance(
@@ -128,23 +133,37 @@ internal fun ZhopWidgetTheme(
     )
 }
 
-internal suspend fun readWidgetAppearance(context: Context): WidgetAppearance {
-    // The DataStore is authoritative. The widget SharedPreferences cache is
-    // only a fallback for a process that cannot reach the application graph;
-    // preferring it indefinitely kept a widget on an old theme after a crash
-    // between the settings write and the widget redraw.
-    val cache = WidgetStateStore(context)
-    val app = context.applicationContext as? ZhopApplication
-    val settings = withTimeoutOrNull(1_200) {
-        app?.container?.settingsStore?.settings?.first()
-    } ?: AppSettings(
-        themeMode = ThemeMode.fromStorage(cache.readThemeMode()),
-        amoled = cache.readAmoled(),
-    )
+internal data class WidgetThemePreference(val mode: String?, val amoled: Boolean)
+
+@Composable
+internal fun ReactiveWidgetTheme(
+    store: WidgetStateStore,
+    initialTheme: WidgetThemePreference,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val themes = remember(context, store) {
+        val settings = (context.applicationContext as? ZhopApplication)?.container?.settingsStore
+        if (settings == null) {
+            store.themes()
+        } else {
+            // DataStore wins as soon as it loads; the widget cache seeds a cold session.
+            val persisted = settings.settings.map<_, WidgetThemePreference?> {
+                WidgetThemePreference(it.themeMode.storageValue, it.amoled)
+            }.onStart { emit(null) }.distinctUntilChanged()
+            combine(persisted, store.themes()) { authoritative, cached -> authoritative ?: cached }
+                .distinctUntilChanged()
+        }
+    }
+    val theme by themes.collectAsState(initialTheme)
+    ZhopWidgetTheme(resolveWidgetAppearance(context, theme), content)
+}
+
+private fun resolveWidgetAppearance(context: Context, theme: WidgetThemePreference): WidgetAppearance {
     val config = context.resources.configuration
     val systemDark = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
         Configuration.UI_MODE_NIGHT_YES
-    val dark = when (settings.themeMode) {
+    val dark = when (ThemeMode.fromStorage(theme.mode)) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> systemDark
@@ -154,9 +173,5 @@ internal suspend fun readWidgetAppearance(context: Context): WidgetAppearance {
     val fontScale = runCatching {
         Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE)
     }.getOrNull()?.takeIf { it > 0f } ?: config.fontScale.takeIf { it > 0f } ?: 1f
-    return WidgetAppearance(
-        dark = dark,
-        amoled = settings.amoled,
-        fontScale = fontScale,
-    )
+    return WidgetAppearance(dark = dark, amoled = theme.amoled, fontScale = fontScale)
 }

@@ -109,9 +109,9 @@ Unit tests:
 
 ## Releases
 
-Pushing a tag matching `v*` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). The workflow builds an APK, writes its SHA-256 checksum, and attaches both to the GitHub Release.
+Pushing a tag matching `v*` runs [`.github/workflows/release.yml`](.github/workflows/release.yml). A preflight job runs lint and the JVM suite and checks that the tag matches `versionName`; only then does it build an APK, write its SHA-256 checksum, and attach both to the GitHub Release.
 
-By default it publishes an installable **debug-signed** APK. To produce a release-signed APK, add these repository secrets before tagging:
+Without a persistent release key, the workflow publishes an installable **debug-signed preview** APK. That is useful for testing, but a debug key is not a stable update identity: a later CI run can produce a different signer, and Android/Obtainium will refuse an in-place update. Use a release-signed APK for any supported channel. Add these repository secrets before tagging:
 
 | Secret | Value |
 |---|---|
@@ -120,7 +120,7 @@ By default it publishes an installable **debug-signed** APK. To produce a releas
 | `RELEASE_KEY_ALIAS` | Key alias |
 | `RELEASE_KEY_PASSWORD` | Key password |
 
-When all four are present, the workflow builds `:app:assembleRelease` instead. The signing key is never committed to the repository.
+When all four are present, the workflow builds `:app:assembleRelease` instead. Keep an offline backup of the keystore and passwords; losing the key prevents future in-place updates. The signing key is never committed to the repository. Testers moving from a debug preview to a release-signed build must export a backup, uninstall the preview once, install the signed build, re-import the backup and re-add widgets.
 
 ## Architecture
 

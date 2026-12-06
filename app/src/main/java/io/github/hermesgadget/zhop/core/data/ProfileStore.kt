@@ -1,84 +1,84 @@
 package io.github.hermesgadget.zhop.core.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.ZhopJson
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import java.io.File
+import java.io.IOException
 
 private val Context.profileDataStore by preferencesDataStore(name = "zhop_profiles")
 
-enum class StoreHealth { OK, CORRUPT }
+// Missing reference = legacy key by profile ID. Empty reference = explicitly no key.
+// References are opaque; neither these preferences nor recovery copies contain key material.
+internal data class StoredFleet(
+    val profiles: List<PrinterProfile>,
+    val credentialRefs: Map<String, String> = emptyMap(),
+)
 
-class ProfileStore(private val context: Context) {
-    private val key = stringPreferencesKey("profiles_json")
-    private val serializer = ListSerializer(PrinterProfile.serializer())
-    private val _health = MutableStateFlow(StoreHealth.OK)
-    val health: StateFlow<StoreHealth> = _health.asStateFlow()
+internal class CorruptProfiles : IOException("Saved printer configuration is corrupt")
 
-    val profiles: Flow<List<PrinterProfile>> = context.profileDataStore.data
-        .catch {
-            _health.value = StoreHealth.CORRUPT
-            emit(androidx.datastore.preferences.core.emptyPreferences())
+class ProfileStore internal constructor(
+    private val store: DataStore<Preferences>,
+    private val recoveryDirectory: File? = null,
+) {
+    constructor(context: Context) : this(context.profileDataStore, context.filesDir)
+
+    private val profilesKey = stringPreferencesKey("profiles_json")
+    private val refsKey = stringPreferencesKey("credential_refs_json")
+    private val profileSerializer = ListSerializer(PrinterProfile.serializer())
+    private val refsSerializer = MapSerializer(String.serializer(), String.serializer())
+
+    internal suspend fun load(): StoredFleet = decode(store.data.first())
+
+    internal suspend fun update(transform: (StoredFleet) -> StoredFleet): StoredFleet {
+        val committed = store.edit { prefs ->
+            val next = transform(decode(prefs))
+            prefs[profilesKey] = ZhopJson.encodeToString(profileSerializer, next.profiles.sortedBy { it.sortOrder })
+            prefs[refsKey] = ZhopJson.encodeToString(refsSerializer, next.credentialRefs)
         }
-        .map { prefs ->
-            val raw = prefs[key] ?: return@map emptyList()
-            runCatching { ZhopJson.decodeFromString(serializer, raw) }
-                .onFailure {
-                    _health.value = StoreHealth.CORRUPT
-                    recover(raw)
-                }
-                .getOrDefault(emptyList())
-        }
-
-    suspend fun save(profile: PrinterProfile): Boolean = update { current ->
-        val index = current.indexOfFirst { it.id == profile.id }
-        if (index >= 0) current.toMutableList().apply { set(index, profile) }
-        else current + profile
+        return decode(committed)
     }
 
-    suspend fun saveAll(profiles: List<PrinterProfile>): Boolean = update { current ->
-        val byId = current.associateBy { it.id }.toMutableMap()
-        profiles.forEach { byId[it.id] = it }
-        byId.values.sortedBy { it.sortOrder }
-    }
-
-    suspend fun remove(id: String): Boolean = update { current -> current.filterNot { it.id == id } }
-
-    private suspend fun update(transform: (List<PrinterProfile>) -> List<PrinterProfile>): Boolean {
-        var written = true
-        context.profileDataStore.edit { prefs ->
-            val raw = prefs[key]
-            val current = if (raw == null) {
-                emptyList()
-            } else {
-                runCatching { ZhopJson.decodeFromString(serializer, raw) }.getOrElse {
-                    _health.value = StoreHealth.CORRUPT
-                    recover(raw)
-                    written = false
-                    return@edit
-                }
-            }
-            if (!written) return@edit
-            val next = transform(current).sortedBy { it.sortOrder }
-            prefs[key] = ZhopJson.encodeToString(serializer, next)
+    private fun decode(prefs: Preferences): StoredFleet {
+        val profiles = decodeJson(prefs, profilesKey) { ZhopJson.decodeFromString(profileSerializer, it) }
+            ?: emptyList()
+        val refs = decodeJson(prefs, refsKey) { ZhopJson.decodeFromString(refsSerializer, it) }
+            ?: emptyMap()
+        val ids = profiles.map { it.id }.toSet()
+        val revisions = refs.values.filter { it.isNotEmpty() }
+        if (ids.size != profiles.size || !ids.containsAll(refs.keys) || revisions.toSet().size != revisions.size) {
+            throw CorruptProfiles()
         }
-        return written
+        return StoredFleet(profiles, refs)
     }
 
-    private fun recover(raw: String) {
+    private fun <T> decodeJson(prefs: Preferences, key: Preferences.Key<String>, decode: (String) -> T): T? {
+        val raw = try {
+            prefs[key] ?: return null
+        } catch (_: ClassCastException) {
+            throw CorruptProfiles()
+        }
+        return try {
+            decode(raw)
+        } catch (_: IllegalArgumentException) {
+            recover(key.name, raw)
+            throw CorruptProfiles()
+        }
+    }
+
+    private fun recover(name: String, raw: String) {
         runCatching {
-            val dir = File(context.filesDir, "recovery").apply { mkdirs() }
-            File(dir, "profiles-corrupt-${System.currentTimeMillis()}.json").writeText(raw)
+            val dir = File(recoveryDirectory ?: return, "recovery").apply { mkdirs() }
+            File(dir, "$name-corrupt-${System.currentTimeMillis()}.json").writeText(raw)
         }
     }
 }
