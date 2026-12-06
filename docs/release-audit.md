@@ -11,7 +11,7 @@ The app builds cleanly, passes its unit suite, and has no cloud/telemetry depend
 | Clean build | `./gradlew clean :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` — **PASS** (41 s) |
 | Unit tests | **164 passed, 0 failed** |
 | Android lint | **0 errors, 1 warning** |
-| APK | debug, **27 MB**, `versionCode 4`, `versionName 0.3.1-debug`, minSdk 26, targetSdk 37 |
+| APK | debug, **27 MB**, `versionCode 5`, `versionName 0.3.2-debug`, minSdk 26, targetSdk 37 |
 | Install on an Android test device | **PASS** — `adb install -r`, app opens to the migrated fleet |
 | Package backup flag | `ALLOW_BACKUP` **absent**; `allowBackup=false`, `fullBackupContent=false`, and explicit `data_extraction_rules` exclude all domains |
 | Telemetry / crash SDKs | None found (Firebase, Crashlytics, Sentry, Amplitude, Mixpanel, Datadog, App Center all absent) |
@@ -58,7 +58,7 @@ The release-candidate UI pass fixed the duplicate G-code console, dead refresh a
 ## Release blockers
 
 1. **Stable signing is not configured.** The tag workflow can produce a release-signed APK only when the four signing secrets are present; otherwise it publishes a debug-signed preview. Debug keys differ between CI runs, so they cannot support in-place updates. Do not call the debug preview a stable channel.
-2. **Only debug preview tags exist.** `v0.3.0` and `v0.3.1` are published debug-signed previews. No persistent release-signed artifact or stable-channel release notes exist yet.
+2. **This is a debug preview.** `v0.3.0` and `v0.3.1` are published debug-signed previews; `v0.3.2` is scheduled as the same preview channel unless the signing secrets are configured. No persistent release-signed artifact or stable-channel release notes exist yet.
 3. **Tablet/large-screen audit not run.** Verified on a phone only. No tablet or foldable pass.
 4. **Fleet-print execution not exercised end-to-end.** The confirmation sheet was verified on Voron and Multi-Mini, but no real multi-printer print was started (would start hardware prints).
 5. **SV08 live pass not repeated in this audit.** Two Klipper printers and two Bambu printers were exercised during the parity work.

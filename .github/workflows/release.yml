@@ -94,6 +94,8 @@ jobs:
             else
               echo "This APK is **debug-signed**: installable for testing, not a Play Store artifact."
               echo
+              echo "This preview cannot update a previous debug-signed Zhop in place. If you installed v0.3.1, export a backup, uninstall it once, install this APK, then re-import the backup and re-add widgets."
+              echo
               echo "Configure \`RELEASE_KEYSTORE_BASE64\`, \`RELEASE_STORE_PASSWORD\`, \`RELEASE_KEY_ALIAS\` and \`RELEASE_KEY_PASSWORD\` in repository secrets to produce a release-signed APK."
             fi
             echo
@@ -105,6 +107,7 @@ jobs:
         with:
           name: "Zhop ${{ github.ref_name }}"
           body_path: release-notes.md
+          prerelease: ${{ steps.apk.outputs.signed != 'true' }}
           files: |
             ${{ steps.apk.outputs.path }}
             ${{ steps.apk.outputs.path }}.sha256
