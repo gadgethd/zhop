@@ -101,14 +101,12 @@ internal fun PrinterFilesContent(
     pendingFile?.let { file ->
         StartPrintDialog(
             file = file,
+            requestId = requestId,
+            viewModel = viewModel,
             isBambu = profile?.driver == DriverType.BAMBUDDY || profile?.driver == DriverType.BAMBU_LAN,
             isBambuLan = profile?.driver == DriverType.BAMBU_LAN,
             hasAms = snapshot.ams.any { it.id >= 0 && it.trays.isNotEmpty() },
             onDismiss = { pendingFile = null },
-            onStart = { options ->
-                pendingFile = null
-                viewModel.startFile(requestId, file, options)
-            },
         )
     }
 

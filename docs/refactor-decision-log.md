@@ -94,3 +94,10 @@ These are larger API changes, not local tangles. They remain on the table but we
 
 - Camera metadata is optional during a session start or reconnect. Fleet snapshots retain the last known camera link for a short grace period instead of treating one missing poll as camera removal.
 - The direct-Bambu camera bridge now stays alive across MQTT reconnects, so its loopback URL does not become invalid while status reconnects.
+### v0.4 phase 2A — readiness, scheduling, maintenance and camera
+
+- Print start now runs a local metadata/readiness review; blocked files cannot be started and warnings require acknowledgement.
+- HMS errors have a bundled offline explanation catalog with raw-code fallback.
+- Moonraker/Bambuddy jobs support one-shot approximate scheduling; direct Bambu hides the control.
+- Moonraker gains a local maintenance ledger; Bambu maintenance remains authoritative.
+- Camera supports opt-in local timelapse capture and an optional temperature overlay.

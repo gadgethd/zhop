@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.core.camera.cameraTemperatureText
+import io.github.hermesgadget.zhop.core.camera.cameraViews
 import io.github.hermesgadget.zhop.core.model.PrintJob
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
@@ -37,36 +39,40 @@ fun PrinterOverviewContent(
     profile: PrinterProfile?,
     snapshot: PrinterSnapshot,
     modifier: Modifier = Modifier,
+    cameraTemperatureOverlayEnabled: Boolean = false,
+    localTimelapseControls: (@Composable () -> Unit)? = null,
 ) {
     var showWebcam by remember { mutableStateOf(false) }
-    val primaryCamera = snapshot.webcams.firstOrNull()
-    val cameraStream = snapshot.cameraStreamUrl ?: primaryCamera?.streamUrl
-    val cameraSnapshot = snapshot.cameraUrl ?: primaryCamera?.snapshotUrl
-    val hasCamera = cameraStream != null || cameraSnapshot != null
+    val cameras = snapshot.cameraViews()
+    val primaryCamera = cameras.firstOrNull()
+    val overlay = snapshot.cameraTemperatureText(cameraTemperatureOverlayEnabled)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (hasCamera) {
+        if (primaryCamera != null) {
             LiveCamera(
-                streamUrl = cameraStream,
-                snapshotUrl = cameraSnapshot,
+                streamUrl = primaryCamera.streamUrl,
+                snapshotUrl = primaryCamera.snapshotUrl,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .clickable { showWebcam = true },
-                rotationDegrees = snapshot.cameraRotation.takeIf { it != 0 } ?: primaryCamera?.rotation ?: 0,
-                flipHorizontal = primaryCamera?.flipH == true,
-                flipVertical = primaryCamera?.flipV == true,
+                rotationDegrees = primaryCamera.rotation,
+                flipHorizontal = primaryCamera.flipH,
+                flipVertical = primaryCamera.flipV,
+                temperatureOverlay = overlay,
                 contentDescription = "${profile?.name ?: "Printer"} camera",
             )
         }
+        localTimelapseControls?.invoke()
+        PrinterDiagnosticsCard(profile, snapshot, Modifier.padding(horizontal = 16.dp))
         NowPrinting(snapshot, Modifier.padding(horizontal = 16.dp))
         OverviewDetails(snapshot)
         Spacer(Modifier.height(24.dp))
     }
 
     if (showWebcam) {
-        WebcamViewer(webcams = snapshot.webcams, onDismiss = { showWebcam = false })
+        WebcamViewer(webcams = cameras, temperatureOverlay = overlay, onDismiss = { showWebcam = false })
     }
 }
 

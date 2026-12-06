@@ -23,12 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.hermesgadget.zhop.core.model.WebcamConfig
+import io.github.hermesgadget.zhop.ui.components.CameraTemperatureBadge
 import io.github.hermesgadget.zhop.ui.components.LiveCamera
 
 @Composable
 fun WebcamViewer(
     webcams: List<WebcamConfig>,
     initialPage: Int = 0,
+    temperatureOverlay: String? = null,
     onDismiss: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, (webcams.size - 1).coerceAtLeast(0))) {
@@ -55,6 +57,7 @@ fun WebcamViewer(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (temperatureOverlay != null) CameraTemperatureBadge(temperatureOverlay)
                         Surface(
                             color = Color.Black.copy(alpha = 0.55f),
                             contentColor = Color.White,
