@@ -90,3 +90,7 @@ These are larger API changes, not local tangles. They remain on the table but we
 - Files navigation, pairing probes, fleet-print results and LAN-permission recovery now have explicit state and regression tests.
 - Glance widgets observe cache/theme changes inside the composition; configured printer widgets no longer fall back to an unrelated printer.
 - The release workflow runs lint/tests and tag/version preflight before building. Release signing remains a manual secrets prerequisite.
+### Camera continuity — 2026-12-06
+
+- Camera metadata is optional during a session start or reconnect. Fleet snapshots retain the last known camera link for a short grace period instead of treating one missing poll as camera removal.
+- The direct-Bambu camera bridge now stays alive across MQTT reconnects, so its loopback URL does not become invalid while status reconnects.

@@ -98,48 +98,56 @@ class BambuLanDriver : PrinterDriver {
             return@flow
         }
         var attempt = 0
-        while (currentCoroutineContext().isActive) {
-            val client = BambuMqttClient(connection.host, connection.serial, connection.accessCode)
-            var camera: BambuCameraHub? = null
-            try {
-                camera = runCatching {
-                    BambuCameraHub(connection.host, connection.accessCode).also { it.start() }
-                }.getOrNull()
-                emit(offline(profile, "Connecting to Bambu LAN", ConnectionStatus.CONNECTING))
-                client.connect()
-                client.subscribe(client.reportTopic)
-                client.pushAll()
-                attempt = 0
-                var state = JsonObject(emptyMap())
-                while (currentCoroutineContext().isActive) {
-                    val payload = client.readPublish(45_000)
-                    if (payload == null) {
-                        client.ping()
-                        continue
-                    }
-                    val root = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull()
-                        ?: continue
-                    val update = root.obj("print") ?: continue
-                    state = BambuLanMapper.merge(state, update)
-                    emit(
-                        BambuLanMapper.map(
-                            profile,
-                            state,
-                            cameraUrl = camera?.takeIf { it.hasFrame() }?.snapshotUrl(),
-                            cameraStreamUrl = camera?.takeIf { it.hasFrame() }?.streamUrl(),
-                        ),
-                    )
+        // The camera is independent of the MQTT status transport. Keep its
+        // loopback bridge alive across MQTT reconnects so the existing camera
+        // URL does not disappear while the printer reconnects.
+        var camera: BambuCameraHub? = null
+        try {
+            while (currentCoroutineContext().isActive) {
+                if (camera == null) {
+                    camera = runCatching {
+                        BambuCameraHub(connection.host, connection.accessCode).also { it.start() }
+                    }.getOrNull()
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emit(offline(profile, e.message ?: "Bambu LAN unreachable"))
-                attempt += 1
-                delay(backoffMillis(attempt))
-            } finally {
-                client.close()
-                camera?.close()
+                val client = BambuMqttClient(connection.host, connection.serial, connection.accessCode)
+                try {
+                    emit(offline(profile, "Connecting to Bambu LAN", ConnectionStatus.CONNECTING))
+                    client.connect()
+                    client.subscribe(client.reportTopic)
+                    client.pushAll()
+                    attempt = 0
+                    var state = JsonObject(emptyMap())
+                    while (currentCoroutineContext().isActive) {
+                        val payload = client.readPublish(45_000)
+                        if (payload == null) {
+                            client.ping()
+                            continue
+                        }
+                        val root = runCatching { Json.parseToJsonElement(payload).jsonObject }.getOrNull()
+                            ?: continue
+                        val update = root.obj("print") ?: continue
+                        state = BambuLanMapper.merge(state, update)
+                        emit(
+                            BambuLanMapper.map(
+                                profile,
+                                state,
+                                cameraUrl = camera?.takeIf { it.hasFrame() }?.snapshotUrl(),
+                                cameraStreamUrl = camera?.takeIf { it.hasFrame() }?.streamUrl(),
+                            ),
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emit(offline(profile, e.message ?: "Bambu LAN unreachable"))
+                    attempt += 1
+                    delay(backoffMillis(attempt))
+                } finally {
+                    client.close()
+                }
             }
+        } finally {
+            camera?.close()
         }
     }.flowOn(Dispatchers.IO)
 

@@ -9,7 +9,7 @@ The app builds cleanly, passes its unit suite, and has no cloud/telemetry depend
 | Check | Result |
 |---|---|
 | Clean build | `./gradlew clean :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` — **PASS** (41 s) |
-| Unit tests | **164 passed, 0 failed** |
+| Unit tests | **170 passed, 0 failed** |
 | Android lint | **0 errors, 1 warning** |
 | APK | debug, **27 MB**, `versionCode 5`, `versionName 0.3.2-debug`, minSdk 26, targetSdk 37 |
 | Install on an Android test device | **PASS** — `adb install -r`, app opens to the migrated fleet |
