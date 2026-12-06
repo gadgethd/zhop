@@ -41,6 +41,47 @@ class BambuddyDriverObserveTest {
     )
 
     @Test
+    fun overlappingPrinterIdsUseTheirOwnServersStreamToken() = runTest {
+        MockWebServer().use { other ->
+            other.start()
+            server.enqueue(MockResponse().setBody("""{"connected":true,"state":"IDLE"}"""))
+            server.enqueue(MockResponse().setBody("""{"token":"first-camera"}"""))
+            other.enqueue(MockResponse().setBody("""{"connected":true,"state":"IDLE"}"""))
+            other.enqueue(MockResponse().setBody("""{"token":"second-camera"}"""))
+
+            val firstProfile = profile()
+            // Same app profile and server-local printer number, as after an endpoint edit.
+            val secondProfile = firstProfile.copy(baseUrl = other.url("/").toString().trimEnd('/'))
+            val first = driver.observe(firstProfile, null).take(2).toList().last()
+            val second = driver.observe(secondProfile, null).take(2).toList().last()
+
+            assertEquals(server.url("/api/v1/printers/2/camera/stream?fps=4&token=first-camera").toString(), first.cameraStreamUrl)
+            assertEquals(other.url("/api/v1/printers/2/camera/stream?fps=4&token=second-camera").toString(), second.cameraStreamUrl)
+            server.enqueue(MockResponse().setBody("""{"connected":true,"state":"IDLE"}"""))
+            // The unchanged endpoint reuses its own token even after another server has been observed.
+            val firstAgain = driver.observe(firstProfile, null).take(2).toList().last()
+            assertEquals(first.cameraStreamUrl, firstAgain.cameraStreamUrl)
+            assertEquals(3, server.requestCount)
+            assertEquals(2, other.requestCount)
+        }
+    }
+
+    @Test
+    fun credentialChangeDoesNotReuseThePreviousStreamToken() = runTest {
+        repeat(2) { index ->
+            server.enqueue(MockResponse().setBody("""{"connected":true,"state":"IDLE"}"""))
+            server.enqueue(MockResponse().setBody("""{"token":"camera-$index"}"""))
+        }
+        val profile = profile()
+        val first = driver.observe(profile, "old-key").take(2).toList().last()
+        val second = driver.observe(profile, "new-key").take(2).toList().last()
+
+        assertEquals("camera-0", first.cameraStreamUrl?.substringAfter("token="))
+        assertEquals("camera-1", second.cameraStreamUrl?.substringAfter("token="))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
     fun cameraFailureDoesNotTurnAHealthyPrinterOffline() = runTest {
         server.enqueue(
             MockResponse().setBody(

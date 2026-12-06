@@ -1,19 +1,32 @@
 package io.github.hermesgadget.zhop.widget
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.content.edit
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.updateAll
+import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.model.ConnectionStatus
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -36,6 +49,8 @@ data class WidgetPrinter(
     val speedPercent: Int? = null,
     val accentArgb: Long? = null,
     val updatedAt: Long = 0L,
+    val lastSeenAt: Long? = null,
+    @kotlinx.serialization.Transient internal val displayStatus: WidgetStatus = WidgetStatus.UNKNOWN,
 ) {
     val printerState: PrinterState
         get() = runCatching { PrinterState.valueOf(state) }.getOrDefault(PrinterState.UNKNOWN)
@@ -80,9 +95,7 @@ data class WidgetState(
             profiles: List<PrinterProfile>,
             snapshots: Map<String, PrinterSnapshot>,
         ): WidgetState {
-            val rows = profiles
-                .filter { it.visible }
-                .sortedBy { it.sortOrder }
+            val rows = profiles.widgetEligible()
                 .map { profile ->
                     val snapshot = snapshots[profile.id]
                     val job = snapshot?.job
@@ -108,6 +121,7 @@ data class WidgetState(
                         speedPercent = snapshot?.speedPercent,
                         accentArgb = profile.accentArgb,
                         updatedAt = snapshot?.updatedAt ?: 0L,
+                        lastSeenAt = snapshot?.lastSeenAt,
                     )
                 }
             return WidgetState(rows, System.currentTimeMillis())
@@ -116,7 +130,10 @@ data class WidgetState(
 }
 
 
-class WidgetStateStore(context: Context) {
+internal fun Context.widgetStateStore(): WidgetStateStore =
+    (applicationContext as? ZhopApplication)?.container?.widgetPublisher?.store ?: WidgetStateStore(this)
+
+internal class WidgetStateStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -129,9 +146,23 @@ class WidgetStateStore(context: Context) {
         prefs.edit { putString(KEY_STATE, json.encodeToString(state)) }
     }
 
-    fun readThemeMode(): String? = prefs.getString(KEY_THEME_MODE, null)
+    fun states(): Flow<WidgetState> = observe(::read, KEY_STATE)
 
-    fun readAmoled(): Boolean = prefs.getBoolean(KEY_AMOLED, false)
+    fun readTheme(): WidgetThemePreference {
+        val values = prefs.all
+        return WidgetThemePreference(values[KEY_THEME_MODE] as? String, values[KEY_AMOLED] == true)
+    }
+
+    fun themes(): Flow<WidgetThemePreference> = observe(::readTheme, KEY_THEME_MODE, KEY_AMOLED)
+
+    private fun <T> observe(read: () -> T, vararg keys: String): Flow<T> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key in keys) trySend(Unit)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit) // Register before reading so no write is lost between the initial read and collection.
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate().map { read() }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun writeTheme(mode: String, amoled: Boolean) {
         prefs.edit {
@@ -152,28 +183,29 @@ class WidgetStateStore(context: Context) {
 /**
  * Writes the compact widget payload and asks Glance to redraw. Widgets are
  * refreshed from the monitor service while it is running and from the app while
- * it is open; the write is throttled because a redraw is much more expensive
- * than a cache update.
+ * it is open. Cache writes notify live compositions; updateAll requests that
+ * can start cold sessions are throttled and get one trailing redraw.
  */
 class WidgetPublisher(context: Context) {
     private val appContext = context.applicationContext
-    private val store = WidgetStateStore(appContext)
+    internal val store = WidgetStateStore(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Any()
-    private var lastUpdate = 0L
+    private var lastUpdate: Long? = null
     private var pendingUpdate: Job? = null
 
     suspend fun publish(state: WidgetState, force: Boolean = false) {
-        val previous = store.read()
-        // A new printer or a job start/finish is worth a redraw immediately;
-        // progress-only changes can wait for the throttle.
-        val previousJobState = previous.printers.map { it.id to it.printerState }
-        val nextJobState = state.printers.map { it.id to it.printerState }
-        val stateChange = previousJobState != nextJobState
-        store.write(state)
-        val now = SystemClock.elapsedRealtime()
         val updateNow = synchronized(lock) {
-            if (force || stateChange || now - lastUpdate >= UPDATE_INTERVAL_MS) {
+            val previous = store.read()
+            val wallTime = System.currentTimeMillis()
+            val previousStatuses = previous.presentation(wallTime).printers.map { it.id to it.displayStatus }
+            val nextStatuses = state.presentation(wallTime).printers.map { it.id to it.displayStatus }
+            val stateChange = previousStatuses != nextStatuses
+            if (!force && previous.printers == state.printers) return
+            store.write(state)
+            val now = SystemClock.elapsedRealtime()
+            val elapsed = lastUpdate?.let { now - it } ?: UPDATE_INTERVAL_MS
+            if (force || stateChange || elapsed >= UPDATE_INTERVAL_MS) {
                 pendingUpdate?.cancel()
                 pendingUpdate = null
                 lastUpdate = now
@@ -184,10 +216,12 @@ class WidgetPublisher(context: Context) {
                 // redraw and leave the widget showing the previous job until
                 // Android's 30-minute update. Schedule one trailing redraw.
                 if (pendingUpdate == null) {
-                    val waitMs = UPDATE_INTERVAL_MS - (now - lastUpdate)
+                    val waitMs = UPDATE_INTERVAL_MS - elapsed
                     pendingUpdate = scope.launch {
                         delay(waitMs)
+                        val job = currentCoroutineContext()[Job]
                         synchronized(lock) {
+                            if (pendingUpdate !== job) return@launch
                             lastUpdate = SystemClock.elapsedRealtime()
                             pendingUpdate = null
                         }
@@ -201,9 +235,15 @@ class WidgetPublisher(context: Context) {
     }
 
     suspend fun updateAll() {
-        runCatching { ZhopWidget().updateAll(appContext) }
-        runCatching { PrinterWidget().updateAll(appContext) }
-        runCatching { ActivePrintWidget().updateAll(appContext) }
+        for (widget in listOf<GlanceAppWidget>(ZhopWidget(), PrinterWidget(), ActivePrintWidget())) {
+            try {
+                widget.updateAll(appContext)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("WidgetPublisher", "Could not update ${widget.javaClass.simpleName}", error)
+            }
+        }
     }
 
     suspend fun updateTheme(mode: String, amoled: Boolean) {

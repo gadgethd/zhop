@@ -82,3 +82,11 @@ These are larger API changes, not local tangles. They remain on the table but we
 - Bambuddy no longer emits CONNECTING before every three-second status poll; camera snapshot/stream failures are optional and no longer take a healthy printer offline.
 - Moonraker WebSockets use a 20-second ping interval and a normal-close backoff, reducing reconnect churn.
 - Fleet cards distinguish initial CONNECTING from Ready instead of showing both at once.
+
+### Fourth pass — 2026-12-06 (full review remediation)
+
+- Fleet reconciliation now has one serialized, complete-configuration owner; profile and credential writes are staged and committed together with truthful failure reporting.
+- Bambuddy start requests no longer skip filament checks or silently replay a second queue write; Moonraker waits for a valid subscription baseline before reporting live telemetry.
+- Files navigation, pairing probes, fleet-print results and LAN-permission recovery now have explicit state and regression tests.
+- Glance widgets observe cache/theme changes inside the composition; configured printer widgets no longer fall back to an unrelated printer.
+- The release workflow runs lint/tests and tag/version preflight before building. Release signing remains a manual secrets prerequisite.

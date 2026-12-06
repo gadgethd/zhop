@@ -52,10 +52,11 @@ private enum class DetailTab(val title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PrinterDetailScreen(
+internal fun PrinterDetailScreen(
     printerId: String,
     keepScreenAwake: Boolean = false,
     onBack: () -> Unit,
+    fleetPrint: FleetPrintOperation,
     viewModel: PrinterDetailViewModel = rememberAppViewModel(key = printerId) {
         PrinterDetailViewModel(it.repository, it.fileGateway, printerId)
     },
@@ -161,7 +162,7 @@ fun PrinterDetailScreen(
                     onStop = { confirmStop = true },
                     onEstop = { confirmEstop = true },
                 )
-                DetailTab.FILES -> PrinterFilesContent(viewModel, profile, snapshot, snackbar)
+                DetailTab.FILES -> PrinterFilesContent(viewModel, profile, snapshot, fleetPrint)
                 DetailTab.JOBS -> PrinterJobsContent(viewModel, snapshot, snackbar)
                 DetailTab.MATERIALS -> PrinterMaterialsContent(viewModel, snapshot)
                 DetailTab.CONSOLE -> PrinterConsoleContent(console, viewModel::sendConsole)

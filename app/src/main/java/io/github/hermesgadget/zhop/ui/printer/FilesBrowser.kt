@@ -32,7 +32,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +60,8 @@ internal fun FilesBrowser(
     folders: List<PrinterFolder>,
     folderTrail: List<PrinterFolder>,
     loading: Boolean,
+    uploadEnabled: Boolean,
+    uploadNote: String?,
     selectionMode: Boolean,
     selectedIds: Set<String>,
     onToggleSelection: (String) -> Unit,
@@ -93,6 +94,8 @@ internal fun FilesBrowser(
                 selectionMode = selectionMode,
                 selectedCount = selectedCount,
                 hasFiles = files.isNotEmpty(),
+                canCreate = !loading,
+                canUpload = !loading && uploadEnabled,
                 onCancelSelection = onClearSelection,
                 onBatchMove = onBatchMove,
                 onBatchDelete = onBatchDelete,
@@ -101,6 +104,9 @@ internal fun FilesBrowser(
                 onUpload = onUpload,
                 onSelect = { onSelectionMode(true) },
             )
+        }
+        if (!loading && uploadNote != null) item {
+            Text(uploadNote, style = MaterialTheme.typography.bodySmall)
         }
         if (folderTrail.isNotEmpty()) {
             item {
@@ -116,7 +122,7 @@ internal fun FilesBrowser(
                 }
             }
         }
-        if (folders.isNotEmpty()) {
+        if (!loading && folders.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     folders.forEach { folder ->
@@ -134,12 +140,11 @@ internal fun FilesBrowser(
             }
         }
         when {
-            loading && files.isEmpty() -> items(4) { FileRowSkeleton() }
+            loading -> items(4) { FileRowSkeleton() }
             files.isEmpty() -> item {
                 EmptyState("No files found", "Upload a sliced file to this printer, then refresh.")
             }
             else -> {
-                if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 items(files, key = { it.id }) { file ->
                     FileCard(
                         file = file,
@@ -167,6 +172,8 @@ private fun FilesToolbar(
     selectionMode: Boolean,
     selectedCount: Int,
     hasFiles: Boolean,
+    canCreate: Boolean,
+    canUpload: Boolean,
     onCancelSelection: () -> Unit,
     onBatchMove: () -> Unit,
     onBatchDelete: () -> Unit,
@@ -188,11 +195,11 @@ private fun FilesToolbar(
         } else {
             Text("Print files", style = MaterialTheme.typography.titleMedium)
             Row {
-                IconButton(onClick = onNewFolder) {
+                IconButton(onClick = onNewFolder, enabled = canCreate) {
                     Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
                 }
                 TextButton(onClick = onRefresh) { Text("Refresh") }
-                TextButton(onClick = onUpload) { Text("Upload") }
+                TextButton(onClick = onUpload, enabled = canUpload) { Text("Upload") }
                 if (hasFiles) TextButton(onClick = onSelect) { Text("Select") }
             }
         }

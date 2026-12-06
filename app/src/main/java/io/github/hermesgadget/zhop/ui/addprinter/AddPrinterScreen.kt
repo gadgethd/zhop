@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 import io.github.hermesgadget.zhop.ui.components.uiSpec
@@ -46,7 +47,8 @@ fun AddPrinterScreen(
     onSaved: () -> Unit,
     viewModel: AddPrinterViewModel = rememberAppViewModel { AddPrinterViewModel(it.repository) },
 ) {
-    val state = viewModel.state
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val editingEnabled = !state.saving && !state.saved
 
     LaunchedEffect(state.saved) {
         if (state.saved) onSaved()
@@ -78,16 +80,19 @@ fun AddPrinterScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
+                    enabled = editingEnabled,
                     selected = state.driver == DriverType.MOONRAKER,
                     onClick = { viewModel.setDriver(DriverType.MOONRAKER) },
                     label = { Text("Klipper / Moonraker") },
                 )
                 FilterChip(
+                    enabled = editingEnabled,
                     selected = state.driver == DriverType.BAMBUDDY,
                     onClick = { viewModel.setDriver(DriverType.BAMBUDDY) },
                     label = { Text("Bambu via Bambuddy") },
                 )
                 FilterChip(
+                    enabled = editingEnabled,
                     selected = state.driver == DriverType.BAMBU_LAN,
                     onClick = { viewModel.setDriver(DriverType.BAMBU_LAN) },
                     label = { Text("Bambu Lab (LAN)") },
@@ -106,6 +111,7 @@ fun AddPrinterScreen(
                 OutlinedTextField(
                     value = state.name,
                     onValueChange = viewModel::setName,
+                    enabled = editingEnabled,
                     label = { Text("Printer name (optional)") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
@@ -115,6 +121,7 @@ fun AddPrinterScreen(
             OutlinedTextField(
                 value = state.baseUrl,
                 onValueChange = viewModel::setUrl,
+                enabled = editingEnabled,
                 label = {
                     Text(
                         state.driver.uiSpec().addressLabel,
@@ -133,6 +140,7 @@ fun AddPrinterScreen(
                 OutlinedTextField(
                     value = state.serial,
                     onValueChange = viewModel::setSerial,
+                    enabled = editingEnabled,
                     label = { Text("Printer serial number") },
                     placeholder = { Text("0309...") },
                     modifier = Modifier.fillMaxWidth(),
@@ -143,6 +151,7 @@ fun AddPrinterScreen(
             OutlinedTextField(
                 value = state.apiKey,
                 onValueChange = viewModel::setApiKey,
+                enabled = editingEnabled,
                 label = {
                     Text(
                         if (state.driver == DriverType.BAMBU_LAN) "LAN access code"
@@ -156,7 +165,7 @@ fun AddPrinterScreen(
 
             Button(
                 onClick = viewModel::test,
-                enabled = !state.testing && state.baseUrl.isNotBlank(),
+                enabled = !state.testing && editingEnabled && state.baseUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.testing) {
@@ -197,6 +206,7 @@ fun AddPrinterScreen(
                                 }
                             }
                             androidx.compose.material3.Checkbox(
+                                enabled = editingEnabled,
                                 checked = printer.externalId in state.selected,
                                 onCheckedChange = { viewModel.toggleSelected(printer.externalId) },
                             )
@@ -211,8 +221,7 @@ fun AddPrinterScreen(
 
             Button(
                 onClick = viewModel::save,
-                enabled = state.tested && state.probe?.ok == true && !state.saving &&
-                    (!state.driver.uiSpec().discoverySupported || state.selected.isNotEmpty()),
+                enabled = state.canSave,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 if (state.saving) {

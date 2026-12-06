@@ -102,8 +102,10 @@ class SettingsViewModel(
     fun hasSecret(id: String): Boolean = repository.hasSecret(id)
 
     fun clearSecret(id: String) {
-        if (!repository.clearSecret(id)) {
-            _backupMessage.value = "Secure storage is unavailable; the saved key could not be cleared."
+        viewModelScope.launch {
+            if (!repository.clearSecret(id)) {
+                _backupMessage.value = "Secure storage is unavailable; the saved key could not be cleared."
+            }
         }
     }
 

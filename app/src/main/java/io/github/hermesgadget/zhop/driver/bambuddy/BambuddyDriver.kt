@@ -16,6 +16,7 @@ import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterState
 import io.github.hermesgadget.zhop.core.model.ProbeResult
 import io.github.hermesgadget.zhop.core.model.QueueItem
+import io.github.hermesgadget.zhop.core.net.LanHttp
 import io.github.hermesgadget.zhop.driver.api.DriverException
 import io.github.hermesgadget.zhop.driver.api.int
 import io.github.hermesgadget.zhop.driver.api.str
@@ -29,14 +30,19 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.RequestBody
+import okio.BufferedSink
+import java.util.concurrent.ConcurrentHashMap
 
 class BambuddyDriver(
-    private val client: BambuddyClient = BambuddyClient(),
+    private val client: BambuddyClient = defaultClient(),
 ) : PrinterDriver {
     override val type: DriverType = DriverType.BAMBUDDY
 
@@ -103,7 +109,7 @@ class BambuddyDriver(
                 // perfectly healthy. Do not turn that into a whole-printer
                 // offline event; the status snapshot is the source of truth.
                 val camera = runCatching { cameraUrl(profile, apiKey) }.getOrNull()
-                val stream = runCatching { cameraStreamUrl(profile, apiKey) }.getOrNull()
+                val stream = cameraStreamUrl(profile, apiKey)
                 emit(BambuddyMapper.map(profile, status, camera, stream))
                 connected = true
                 attempt = 0
@@ -159,7 +165,7 @@ class BambuddyDriver(
                 is PrinterCommand.LoadAmsTray -> client.post(
                     profile, apiKey, "$base/ams/load", mapOf("tray_id" to command.trayId.toString()),
                 )
-                is PrinterCommand.StartFile -> startFile(profile, apiKey, command)
+                is PrinterCommand.StartFile -> return startFile(profile, apiKey, command)
                 is PrinterCommand.SetFanPercent -> client.post(
                     profile, apiKey, "$base/fan-speed",
                     mapOf("fan" to "part", "speed" to command.percent.coerceIn(0, 100).toString()),
@@ -172,6 +178,8 @@ class BambuddyDriver(
                 -> return CommandResult.Failure("Not supported by Bambuddy", FailureKind.UNSUPPORTED)
             }
             CommandResult.Success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: DriverException) {
             CommandResult.Failure(e.message ?: "Command failed", e.kind)
         } catch (e: Exception) {
@@ -183,10 +191,11 @@ class BambuddyDriver(
         profile: PrinterProfile,
         apiKey: String?,
         command: PrinterCommand.StartFile,
-    ): JsonObject {
-        val id = profile.printerId() ?: throw DriverException("No Bambuddy printer selected")
+    ): CommandResult {
+        val id = profile.printerId()
+            ?: return CommandResult.Failure("No Bambuddy printer selected", FailureKind.UNSUPPORTED)
         val fileId = command.file.id.toIntOrNull()
-            ?: throw DriverException("This Bambuddy file has no numeric id")
+            ?: return CommandResult.Failure("This Bambuddy file has no numeric id", FailureKind.UNSUPPORTED)
         val body = buildJsonObject {
             put("printer_id", id)
             put("library_file_id", fileId)
@@ -195,16 +204,41 @@ class BambuddyDriver(
             put("flow_cali", if (command.options.flowCalibration) "on" else "off")
             put("vibration_cali", command.options.vibrationCalibration)
             put("quantity", 1)
-            put("skip_filament_check", true)
         }
-        val created = client.post(profile, apiKey, "/api/v1/queue/", body = body).jsonObject
-        val itemId = created.int("id")
-            ?: throw DriverException("Bambuddy did not return a queue item id")
-        client.post(
-            profile, apiKey, "/api/v1/queue/$itemId/start",
-            mapOf("skip_filament_check" to "true"),
-        )
-        return created
+        val itemId = try {
+            client.post(profile, apiKey, QUEUE_PATH, body = body).jsonObject.int("id")
+                ?.takeIf { it > 0 }
+                ?: throw DriverException("Bambuddy did not return a queue item id", FailureKind.BAD_RESPONSE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return queueFailure("Could not confirm queue creation", "Check the Bambuddy queue before trying again.", e)
+        }
+        return try {
+            val reply = client.post(profile, apiKey, "$QUEUE_PATH$itemId/start").jsonObject
+            if (reply["success"]?.jsonPrimitive?.booleanOrNull == false) {
+                CommandResult.Failure(
+                    "Bambuddy rejected the start for queue item #$itemId. Check this item before trying again.",
+                    FailureKind.PRINTER_REJECTED,
+                )
+            } else {
+                CommandResult.Success("Bambuddy accepted the start request for queue item #$itemId")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            queueFailure(
+                "Queue item #$itemId was created, but Zhop could not confirm the start",
+                "Check this item in Bambuddy before trying again.",
+                e,
+            )
+        }
+    }
+
+    private fun queueFailure(message: String, nextStep: String, error: Exception): CommandResult.Failure {
+        val failure = error as? DriverException
+        val detail = failure?.message?.let { ": $it" }.orEmpty()
+        return CommandResult.Failure("$message$detail. $nextStep", failure?.kind ?: FailureKind.BAD_RESPONSE)
     }
 
     private suspend fun cameraUrl(profile: PrinterProfile, apiKey: String?): String? {
@@ -212,20 +246,32 @@ class BambuddyDriver(
         return client.resolve(profile, "/api/v1/printers/$id/camera/snapshot")
     }
 
-    private data class CachedStream(val url: String, val at: Long)
-    private val streamCache = java.util.concurrent.ConcurrentHashMap<Int, CachedStream>()
+    private data class StreamKey(val endpoint: String, val printerId: Int)
+    private class CachedStream(val url: String, val at: Long, val credential: String?)
+    private val streamCache = ConcurrentHashMap<StreamKey, CachedStream>()
 
     private suspend fun cameraStreamUrl(profile: PrinterProfile, apiKey: String?): String? {
         val id = profile.printerId() ?: return null
-        val now = System.currentTimeMillis()
-        streamCache[id]?.let { if (now - it.at < 30 * 60_000L) return it.url }
-        val token = runCatching {
+        val key = StreamKey(profile.baseUrl.trimEnd('/'), id)
+        val now = System.nanoTime()
+        streamCache[key]?.let {
+            if (it.credential == apiKey && now - it.at < STREAM_TTL_NANOS) return it.url
+            streamCache.remove(key, it)
+        }
+        val token = try {
             client.post(profile, apiKey, "/api/v1/printers/camera/stream-token")
-                .jsonObject["token"]?.jsonPrimitive?.contentOrNull
-        }.getOrNull()
-        val base = client.resolve(profile, "/api/v1/printers/$id/camera/stream")
-        val url = if (token.isNullOrBlank()) "$base?fps=4" else "$base?fps=4&token=$token"
-        streamCache[id] = CachedStream(url, now)
+                .jsonObject["token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        val url = (key.endpoint + "/api/v1/printers/$id/camera/stream").toHttpUrl().newBuilder()
+            .addQueryParameter("fps", "4")
+            .apply { token?.let { addQueryParameter("token", it) } }
+            .build().toString()
+        // A failed token request must not pin an unauthenticated fallback for 30 minutes.
+        if (token != null) streamCache[key] = CachedStream(url, now, apiKey)
         return url
     }
 
@@ -325,4 +371,31 @@ class BambuddyDriver(
     override suspend fun cancelQueueItem(profile: PrinterProfile, apiKey: String?, item: QueueItem) =
         machine.cancelQueueItem(profile, apiKey, item)
 
+    companion object {
+        private const val QUEUE_PATH = "/api/v1/queue/"
+        private const val STREAM_TTL_NANOS = 30 * 60 * 1_000_000_000L
+        private val queueWritePath = Regex(".*/api/v1/queue/(?:[0-9]+/start)?")
+
+        private fun defaultClient(): BambuddyClient = BambuddyClient(
+            LanHttp.client(connectTimeoutSeconds = 3, readTimeoutSeconds = 10, writeTimeoutSeconds = 10)
+                .newBuilder()
+                .addInterceptor { chain ->
+                    val request = chain.request()
+                    val body = request.body
+                    if (request.method != "POST" || body == null || !queueWritePath.matches(request.url.encodedPath)) {
+                        chain.proceed(request)
+                    } else {
+                        // Connection retry settings alone do not prevent HTTP follow-ups (e.g. 503 Retry-After: 0).
+                        val oneShot = object : RequestBody() {
+                            override fun contentType() = body.contentType()
+                            override fun contentLength() = body.contentLength()
+                            override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+                            override fun isOneShot() = true
+                        }
+                        chain.proceed(request.newBuilder().post(oneShot).build())
+                    }
+                }
+                .build(),
+        )
+    }
 }

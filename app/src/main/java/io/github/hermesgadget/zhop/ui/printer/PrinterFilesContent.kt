@@ -2,7 +2,6 @@ package io.github.hermesgadget.zhop.ui.printer
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,68 +9,63 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.hermesgadget.zhop.core.model.CommandResult
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 
 @Composable
-fun PrinterFilesContent(
+internal fun PrinterFilesContent(
     viewModel: PrinterDetailViewModel,
     profile: PrinterProfile?,
     snapshot: PrinterSnapshot,
-    snackbar: SnackbarHostState,
+    fleetPrint: FleetPrintOperation,
 ) {
-    val files by viewModel.files.collectAsStateWithLifecycle()
+    val folder by viewModel.folder.collectAsStateWithLifecycle()
     val printedFiles by viewModel.printedFiles.collectAsStateWithLifecycle()
-    val folders by viewModel.folders.collectAsStateWithLifecycle()
-    val folderTrail by viewModel.folderTrail.collectAsStateWithLifecycle()
-    val loading by viewModel.loadingFiles.collectAsStateWithLifecycle()
+    val files = folder.files
+    val folders = folder.folders
+    val requestId = folder.requestId
     val previews by viewModel.previews.collectAsStateWithLifecycle()
     val loadingPreviews by viewModel.loadingPreviews.collectAsStateWithLifecycle()
     val gcodeViewer by viewModel.gcodeViewer.collectAsStateWithLifecycle()
-    val fleetPrint by viewModel.fleetPrint.collectAsStateWithLifecycle()
 
-    var selectionMode by remember { mutableStateOf(false) }
-    var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var showBatchMove by remember { mutableStateOf(false) }
-    var showBatchDelete by remember { mutableStateOf(false) }
-    var pendingFile by remember { mutableStateOf<PrintFile?>(null) }
-    var previewFile by remember { mutableStateOf<PrintFile?>(null) }
-    var pendingDeleteFile by remember { mutableStateOf<PrintFile?>(null) }
-    var pendingRenameFile by remember { mutableStateOf<PrintFile?>(null) }
-    var renameName by remember { mutableStateOf("") }
-    var pendingMoveFile by remember { mutableStateOf<PrintFile?>(null) }
-    var showNewFolder by remember { mutableStateOf(false) }
-    var newFolderName by remember { mutableStateOf("") }
+    var selectionMode by remember(requestId) { mutableStateOf(false) }
+    var selectedIds by remember(requestId) { mutableStateOf<Set<String>>(emptySet()) }
+    var showBatchMove by remember(requestId) { mutableStateOf(false) }
+    var showBatchDelete by remember(requestId) { mutableStateOf(false) }
+    var pendingFile by remember(requestId) { mutableStateOf<PrintFile?>(null) }
+    var previewFile by remember(requestId) { mutableStateOf<PrintFile?>(null) }
+    var pendingDeleteFile by remember(requestId) { mutableStateOf<PrintFile?>(null) }
+    var pendingRenameFile by remember(requestId) { mutableStateOf<PrintFile?>(null) }
+    var renameName by remember(requestId) { mutableStateOf("") }
+    var pendingMoveFile by remember(requestId) { mutableStateOf<PrintFile?>(null) }
+    var showNewFolder by remember(requestId) { mutableStateOf(false) }
+    var newFolderName by remember(requestId) { mutableStateOf("") }
     val selectedFiles = files.filter { it.id in selectedIds }
 
-    LaunchedEffect(Unit) { if (files.isEmpty()) viewModel.refreshFiles() }
-    LaunchedEffect(folderTrail) {
-        selectionMode = false
-        selectedIds = emptySet()
+    LaunchedEffect(viewModel) {
+        val state = viewModel.folder.value
+        if (state.requestId == 0L || (!state.loading && state.files.isEmpty() && state.folders.isEmpty())) {
+            viewModel.refreshFiles()
+        }
     }
-    LaunchedEffect(previewFile) { previewFile?.let(viewModel::loadPreviews) }
-    LaunchedEffect(fleetPrint.message) {
-        fleetPrint.message?.let { snackbar.showSnackbar(it) }
-    }
+    LaunchedEffect(requestId, previewFile) { previewFile?.let(viewModel::loadPreviews) }
 
-    val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let(viewModel::upload)
-    }
+    val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), viewModel::upload)
     val downloadLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri ->
-        uri?.let(viewModel::downloadTo)
-    }
+        ActivityResultContracts.CreateDocument("application/octet-stream"), viewModel::downloadTo,
+    )
+    val uploadDestination = profile?.let { UploadDestination.forFolder(it.driver, folder.location.folder) }
 
     FilesBrowser(
         files = files,
         printedFiles = printedFiles,
         folders = folders,
-        folderTrail = folderTrail,
-        loading = loading,
+        folderTrail = folder.trail,
+        loading = folder.loading,
+        uploadEnabled = uploadDestination is UploadDestination.Library,
+        uploadNote = (uploadDestination as? UploadDestination.Unsupported)?.reason,
         selectionMode = selectionMode,
         selectedIds = selectedIds,
         onToggleSelection = { id ->
@@ -87,20 +81,19 @@ fun PrinterFilesContent(
         onRefresh = viewModel::refreshFiles,
         onStart = { pendingFile = it },
         onPreview = { previewFile = it },
-        onGcode = viewModel::openGcode,
-        onFleetPrint = viewModel::prepareFleetPrint,
-        onUpload = { uploadLauncher.launch("*/*") },
+        onGcode = { viewModel.openGcode(requestId, it) },
+        onFleetPrint = { viewModel.prepareFleetPrint(requestId, it, fleetPrint) },
+        onUpload = { if (viewModel.beginUpload(requestId)) uploadLauncher.launch("*/*") },
         onDelete = { pendingDeleteFile = it },
         onDownload = {
-            viewModel.beginDownload(it)
-            downloadLauncher.launch(it.name)
+            if (viewModel.beginDownload(requestId, it)) downloadLauncher.launch(it.name)
         },
         onRename = {
             pendingRenameFile = it
             renameName = it.name
         },
         onMove = { pendingMoveFile = it },
-        onOpenFolder = viewModel::openFolder,
+        onOpenFolder = { viewModel.openFolder(requestId, it) },
         onUp = viewModel::goUp,
         onNewFolder = { showNewFolder = true },
     )
@@ -114,19 +107,8 @@ fun PrinterFilesContent(
             onDismiss = { pendingFile = null },
             onStart = { options ->
                 pendingFile = null
-                viewModel.startFile(file, options)
+                viewModel.startFile(requestId, file, options)
             },
-        )
-    }
-
-    fleetPrint.file?.let { file ->
-        FleetPrintDialog(
-            fileName = file.name,
-            sourceName = profile?.name ?: "this printer",
-            targets = fleetPrint.targets,
-            busy = fleetPrint.running,
-            onDismiss = viewModel::dismissFleetPrint,
-            onStart = viewModel::startFleetPrint,
         )
     }
 
@@ -173,7 +155,7 @@ fun PrinterFilesContent(
             onDismiss = { pendingDeleteFile = null },
             onConfirm = {
                 pendingDeleteFile = null
-                viewModel.deleteFile(file)
+                viewModel.deleteFile(requestId, file)
             },
         )
     }
@@ -186,7 +168,7 @@ fun PrinterFilesContent(
             onDismiss = { pendingRenameFile = null },
             onRename = {
                 pendingRenameFile = null
-                viewModel.renameFile(file, renameName.trim())
+                viewModel.renameFile(requestId, file, renameName.trim())
             },
         )
     }
@@ -198,7 +180,7 @@ fun PrinterFilesContent(
             onDismiss = { pendingMoveFile = null },
             onMove = { folder ->
                 pendingMoveFile = null
-                viewModel.moveFile(file, folder)
+                viewModel.moveFile(requestId, file, folder)
             },
         )
     }
@@ -215,7 +197,7 @@ fun PrinterFilesContent(
                 newFolderName = ""
             },
             onConfirm = {
-                viewModel.createFolder(newFolderName.trim())
+                viewModel.createFolder(requestId, newFolderName.trim())
                 showNewFolder = false
                 newFolderName = ""
             },
@@ -229,7 +211,7 @@ fun PrinterFilesContent(
             onDismiss = { showBatchMove = false },
             onMove = { folder ->
                 showBatchMove = false
-                viewModel.moveFiles(selectedFiles, folder)
+                viewModel.moveFiles(requestId, selectedFiles, folder)
                 selectionMode = false
                 selectedIds = emptySet()
             },
@@ -245,7 +227,7 @@ fun PrinterFilesContent(
             onDismiss = { showBatchDelete = false },
             onConfirm = {
                 showBatchDelete = false
-                viewModel.deleteFiles(selectedFiles)
+                viewModel.deleteFiles(requestId, selectedFiles)
                 selectionMode = false
                 selectedIds = emptySet()
             },

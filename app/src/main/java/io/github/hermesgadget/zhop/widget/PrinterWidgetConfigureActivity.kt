@@ -1,8 +1,10 @@
 package io.github.hermesgadget.zhop.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,13 +45,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.glance.state.PreferencesGlanceStateDefinition
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import io.github.hermesgadget.zhop.MainActivity
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.model.DriverType
+import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.ui.theme.ZhopTheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -66,61 +76,103 @@ class PrinterWidgetConfigureActivity : ComponentActivity() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+        val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+        setResult(RESULT_CANCELED, result)
+        val glanceId = printerGlanceId(appWidgetId)
+        if (glanceId == null) {
             finish()
             return
         }
-        setResult(RESULT_CANCELED)
+        val repository = (application as ZhopApplication).container.repository
+        val eligibleProfiles = repository.profiles.map { it.widgetEligible() }
         enableEdgeToEdge()
-        setContent {
-            ZhopTheme {
-                ConfigureScreen(
-                    onCancel = { finish() },
-                    onSave = { printerId -> saveWidget(appWidgetId, printerId) },
-                )
+        lifecycleScope.launch {
+            // Load before showing the picker, so an initial profile emission can't replace the saved ID.
+            val preferences: Preferences = try {
+                getAppWidgetState(this@PrinterWidgetConfigureActivity, PreferencesGlanceStateDefinition, glanceId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("PrinterWidgetConfig", "Could not read widget selection", error)
+                finish()
+                return@launch
+            }
+            val initialProfiles = eligibleProfiles.first()
+            setContent {
+                ZhopTheme {
+                    val profiles by eligibleProfiles.collectAsStateWithLifecycle(initialValue = initialProfiles)
+                    ConfigureScreen(
+                        profiles = profiles,
+                        initialId = preferences[PrinterWidget.PRINTER_ID],
+                        onCancel = { finish() },
+                        onSave = { printerId ->
+                            if (eligibleProfiles.first().none { it.id == printerId }) {
+                                Result.failure(IllegalArgumentException("This printer is no longer available."))
+                            } else {
+                                saveWidget(appWidgetId, printerId, result)
+                            }
+                        },
+                    )
+                }
             }
         }
     }
 
-    private suspend fun saveWidget(appWidgetId: Int, printerId: String): Result<Unit> =
-        runCatching {
-            val manager = GlanceAppWidgetManager(this)
-            val glanceId = manager.getGlanceIdBy(appWidgetId)
+    private fun printerGlanceId(appWidgetId: Int): GlanceId? {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
+        val expected = ComponentName(this, PrinterWidgetReceiver::class.java)
+        if (AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider != expected) return null
+        return try {
+            GlanceAppWidgetManager(this).getGlanceIdBy(appWidgetId)
+        } catch (_: IllegalArgumentException) {
+            null // Widget removed while the host was opening or saving configuration.
+        }
+    }
+
+    private suspend fun saveWidget(appWidgetId: Int, printerId: String, result: Intent): Result<Unit> {
+        val glanceId = printerGlanceId(appWidgetId)
+            ?: return Result.failure(IllegalStateException("This widget is no longer available."))
+        try {
             updateAppWidgetState(this, glanceId) { prefs ->
                 prefs[PrinterWidget.PRINTER_ID] = printerId
             }
-            PrinterWidget().update(this, glanceId)
-        }.onSuccess {
-            setResult(
-                RESULT_OK,
-                Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-            )
-            finish()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("PrinterWidgetConfig", "Could not save widget selection", error)
+            return Result.failure(IllegalStateException("Could not save this widget."))
         }
+        // The selection is already saved. Don't report cancellation to the launcher if scheduling fails.
+        try {
+            PrinterWidget().update(this, glanceId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("PrinterWidgetConfig", "Selection saved but redraw failed", error)
+        }
+        setResult(RESULT_OK, result)
+        finish()
+        return Result.success(Unit)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConfigureScreen(
+    profiles: List<PrinterProfile>,
+    initialId: String?,
     onCancel: () -> Unit,
     onSave: suspend (String) -> Result<Unit>,
 ) {
     val context = LocalContext.current
-    val app = context.applicationContext as ZhopApplication
-    val profiles by app.container.repository.profiles.collectAsStateWithLifecycle(
-        initialValue = emptyList(),
-    )
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf(initialId) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(profiles) {
-        if (selectedId == null) selectedId = profiles.firstOrNull()?.id
-    }
-
     fun save() {
-        val id = selectedId ?: return
+        if (saving) return
+        val id = selectedId?.takeIf { id -> profiles.any { it.id == id } } ?: return
         saving = true
         error = null
         scope.launch {
@@ -156,9 +208,13 @@ private fun ConfigureScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
             )
+            if (selectedId != null && profiles.none { it.id == selectedId }) {
+                Text("The selected printer is unavailable. Choose another printer to change the widget.",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
             if (profiles.isEmpty()) {
                 Text(
-                    text = "No printers configured yet. Open Zhop and add one first.",
+                    text = "No visible printers. Open Zhop to add or show a printer.",
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -225,7 +281,7 @@ private fun ConfigureScreen(
                 }
                 Button(
                     onClick = ::save,
-                    enabled = selectedId != null && !saving,
+                    enabled = !saving && profiles.any { it.id == selectedId },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 12.dp),
