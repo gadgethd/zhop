@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -47,6 +48,7 @@ fun LiveCamera(
     flipHorizontal: Boolean = false,
     flipVertical: Boolean = false,
     contentDescription: String? = null,
+    temperatureOverlay: String? = null,
 ) {
     var frame by remember(streamUrl) { mutableStateOf<Bitmap?>(null) }
     var live by remember(streamUrl) { mutableStateOf(false) }
@@ -104,6 +106,21 @@ fun LiveCamera(
                 flipVertical = flipVertical,
             )
         }
+        if (temperatureOverlay != null) {
+            CameraTemperatureBadge(temperatureOverlay, Modifier.align(Alignment.BottomStart).padding(10.dp))
+        }
+    }
+}
+
+@Composable
+internal fun CameraTemperatureBadge(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Black.copy(alpha = 0.72f),
+        contentColor = Color.White,
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
 
