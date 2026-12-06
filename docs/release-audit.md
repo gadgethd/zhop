@@ -11,7 +11,7 @@ The app builds cleanly, passes its unit suite, and has no cloud/telemetry depend
 | Clean build | `./gradlew clean :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` — **PASS** (41 s) |
 | Unit tests | **95 passed, 0 failed** |
 | Android lint | **0 errors, 1 warning** |
-| APK | debug, **25 MB**, `versionCode 3`, `versionName 0.3.0-debug`, minSdk 26, targetSdk 37 |
+| APK | debug, **25 MB**, `versionCode 4`, `versionName 0.3.1-debug`, minSdk 26, targetSdk 37 |
 | Install on an Android test device | **PASS** — `adb install -r`, app opens to the migrated fleet |
 | Package backup flag | `ALLOW_BACKUP` **absent**; `allowBackup=false`, `fullBackupContent=false`, and explicit `data_extraction_rules` exclude all domains |
 | Telemetry / crash SDKs | None found (Firebase, Crashlytics, Sentry, Amplitude, Mixpanel, Datadog, App Center all absent) |
@@ -58,7 +58,7 @@ The release-candidate UI pass fixed the duplicate G-code console, dead refresh a
 ## Release blockers
 
 1. **Release build is unsigned.** `app/build.gradle.kts` has no release `signingConfig`; `assembleRelease` would produce an unsigned APK. Do not publish until Ben supplies/approves the signing key path.
-2. **Release notes and tag not cut.** The build is now `0.3.0` (`versionCode 3`), but no signed release artifact or release notes exist yet.
+2. **Release notes and tag not cut.** The build is now `0.3.1` (`versionCode 4`), but no release-signed artifact exists; a debug-signed APK is published for testing.
 3. **Tablet/large-screen audit not run.** Verified on a phone only. No tablet or foldable pass.
 4. **Fleet-print execution not exercised end-to-end.** The confirmation sheet was verified on Voron and Multi-Mini, but no real multi-printer print was started (would start hardware prints).
 5. **SV08 live pass not repeated in this audit.** Two Klipper printers and two Bambu printers were exercised during the parity work.
