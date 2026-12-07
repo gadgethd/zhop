@@ -23,6 +23,7 @@ More captures in [`docs/screenshots/`](docs/screenshots/README.md). The screensh
 
 - **Fleet view** — every printer at a glance: live state, progress, ETA, temperatures, camera, HMS alerts; add printers from the top bar and choose compact cards for machines without a camera.
 - **Mixed drivers** — Moonraker over WebSocket for Klipper; direct Bambu Lab LAN MQTT or Bambuddy REST for Bambu Lab.
+- **Pre-print readiness** — local G-code/3MF metadata check with material/nozzle/bed and filament comparisons; warnings require acknowledgement and hard blocks cannot start.
 - **Printer detail** — live MJPEG camera with snapshot fallback, job status, temperature and fan controls, macros, temperature presets, pause/resume/cancel, movement, files, AMS trays, G-code console.
 - **File management** — folder browsing and creation, rename, single/batch move, batch delete, PNG thumbnails and previews, plus upload, download, delete and a printed-file indicator. Bambuddy multi-plate previews are supported.
 - **Timelapse** — lists Moonraker timelapse files and Bambuddy archive videos, then opens them in the device player.
@@ -30,6 +31,12 @@ More captures in [`docs/screenshots/`](docs/screenshots/README.md). The screensh
 - **Spoolman** — connection status and spool list, hidden when Spoolman is disabled.
 - **Klipper config** — read-only view of the printer configuration from the System sheet.
 - **Jobs** — print history with print-again, plus the printer's queue with start, pause, reorder and removal.
+- **Offline HMS explanations** — known Bambu error codes get a plain-English cause and suggested action; unknown codes retain their raw code.
+- **Scheduling and maintenance** — one-shot approximate scheduled starts for Moonraker/Bambuddy, plus a local Moonraker maintenance ledger.
+- **Local timelapse and temperature overlay** — opt-in camera recordings with retention, and an optional nozzle/bed overlay on the live camera.
+- **Automatic local backups** — scheduled JSON exports to a user-selected SAF folder, secret-safe by default, with retention.
+- **Per-printer notifications** — event and low-spool overrides per printer, with a configurable low-spool threshold.
+- **Custom presets and macro shortcuts** — persisted temperature presets and recent/favourite macros while keeping printer grouping.
 - **Background monitoring** — optional local notifications with per-event switches for start, finish, pause/resume, errors, M117 status messages and progress; choose a 10%, 25% or 50% progress interval, and attach the latest camera snapshot when one is available. No cloud relay.
 - **Printing at a glance** — three home-screen widgets: **Zhop fleet** (responsive 2×1–4×4), **Zhop printer** (configure one machine per widget) and **Zhop active print** (follows whichever printer is printing). Each includes live progress, temperatures and the right level of detail for its size.
 - **Working tile + Quick Settings** — an ongoing “Zhop is printing” notification with progress, ETA and Pause/Resume, plus a Zhop Quick Settings tile for flicking back to the fleet.
