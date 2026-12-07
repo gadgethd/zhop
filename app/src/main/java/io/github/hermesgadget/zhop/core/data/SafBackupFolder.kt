@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -68,7 +69,7 @@ internal class SafBackupFolder(context: Context) : BackupFolder {
     override suspend fun ownedDocuments(tree: String): List<String> = decode(ledger.data.first()[ledgerKey(tree)])
 
     override suspend fun remove(tree: String, document: String) {
-        val uri = Uri.parse(document)
+        val uri = document.toUri()
         try {
             val exists = resolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
                 ?.use { it.moveToFirst() } ?: throw IOException()
@@ -85,7 +86,7 @@ internal class SafBackupFolder(context: Context) : BackupFolder {
     private fun ledgerKey(tree: String) = stringPreferencesKey("owned:$tree")
     private fun decode(value: String?): List<String> = value?.let { Json.decodeFromString(it) } ?: emptyList()
 
-    private fun localTree(raw: String): Uri? = Uri.parse(raw).takeIf {
+    private fun localTree(raw: String): Uri? = raw.toUri().takeIf {
         // Do not rely on the picker hint alone: only Android's local storage volumes may receive backups.
         it.scheme == "content" && it.authority == "com.android.externalstorage.documents" &&
             DocumentsContract.isTreeUri(it) && it.pathSegments.size == 2

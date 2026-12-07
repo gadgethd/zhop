@@ -41,8 +41,10 @@ fun PrinterNotificationSettingsSection(
     settings: AppSettings,
     onSave: (String, PrinterNotificationOverrides?) -> Unit,
     modifier: Modifier = Modifier,
+    onLowSpoolThresholdChanged: (Int?) -> Unit = {},
 ) {
     var editing by remember { mutableStateOf<PrinterProfile?>(null) }
+    var editingThreshold by remember { mutableStateOf(false) }
 
     SectionCard("Per-printer notifications", modifier) {
         Text(
@@ -52,6 +54,17 @@ fun PrinterNotificationSettingsSection(
         )
         if (profiles.isEmpty()) {
             Text("No printers configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                settings.lowSpoolThresholdPercent?.let { "Low-spool threshold: $it%" } ?: "Low-spool threshold: Off",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = { editingThreshold = true }) { Text("Set") }
         }
         profiles.forEach { profile ->
             val overrides = settings.printerNotificationOverrides[profile.id]
@@ -75,6 +88,14 @@ fun PrinterNotificationSettingsSection(
         }
     }
 
+    if (editingThreshold) {
+        LowSpoolThresholdDialog(
+            current = settings.lowSpoolThresholdPercent,
+            onSave = { onLowSpoolThresholdChanged(it); editingThreshold = false },
+            onDismiss = { editingThreshold = false },
+        )
+    }
+
     editing?.let { profile ->
         PrinterNotificationOverrideDialog(
             profile = profile,
@@ -87,6 +108,34 @@ fun PrinterNotificationSettingsSection(
             onDismiss = { editing = null },
         )
     }
+}
+
+@Composable
+private fun LowSpoolThresholdDialog(current: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember(current) { mutableStateOf(current?.toString().orEmpty()) }
+    val parsed = text.trim().toIntOrNull()
+    val valid = text.isBlank() || parsed in 0..100
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Low-spool threshold") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Notify when an AMS tray is at or below this percentage. Leave blank to turn low-spool alerts off.")
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("Percentage (0–100)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = !valid,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valid, onClick = { onSave(parsed.takeIf { text.isNotBlank() }) }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private fun overrideSummary(overrides: PrinterNotificationOverrides?): String {

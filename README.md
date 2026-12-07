@@ -68,6 +68,8 @@ The Moonraker driver works with any Klipper printer that exposes Moonraker. The 
 
 Moonraker's trusted-LAN mode (no API key) is supported. If you have enabled authentication, paste the API key.
 
+For HTTPS, use a certificate whose hostname matches the printer URL. Zhop trusts the Android system store and user-installed CAs; install a private CA in Android Settings only if you control it. Direct Bambu LAN uses its own access-code TLS path and remains limited to trusted private networks.
+
 ### Bambu Lab (LAN-only)
 
 1. On the printer, enable **LAN Only Mode** and note the IP address, serial number and LAN access code shown in its network settings. Some firmware versions also require **Developer Mode** before third-party apps can send controls; live status works regardless.

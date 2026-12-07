@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.model.Capability
+import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterState
 import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
@@ -188,6 +189,21 @@ internal fun PrinterDetailScreen(
                     snapshot = snapshot,
                     onStop = { confirmStop = true },
                     onEstop = { confirmEstop = true },
+                    customTemperaturePresets = appSettings.customTemperaturePresets,
+                    onCustomTemperaturePresetsChanged = { presets ->
+                        scope.launch { app.container.settingsStore.setCustomTemperaturePresets(presets) }
+                    },
+                    macroPreferences = appSettings.macroPreferences[printerId] ?: MacroPreferences(),
+                    onMacroPreferencesChanged = { preferences ->
+                        scope.launch {
+                            app.container.settingsStore.setMacroPreferences(
+                                printerId,
+                                preferences.takeUnless {
+                                    it.favourites.isEmpty() && it.recent.isEmpty() && it.order.isEmpty()
+                                },
+                            )
+                        }
+                    },
                 )
                 DetailTab.FILES -> PrinterFilesContent(viewModel, profile, snapshot, fleetPrint)
                 DetailTab.JOBS -> PrinterJobsContent(viewModel, snapshot, snackbar)
