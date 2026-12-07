@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Moonraker, Bambuddy and HTTP cameras use Android's standard TLS validation.
+         For a private HTTPS endpoint, install its issuing CA in Android Settings, then
+         use an https:// URL whose host matches the certificate. Install only CAs you trust.
+         Cleartext remains available for legacy LAN devices; LanHttp still restricts
+         destinations and disables redirects. Direct Bambu sockets use a separate policy. -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="AcceptsUserCertificates,InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

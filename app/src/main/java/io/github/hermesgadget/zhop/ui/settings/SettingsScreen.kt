@@ -365,7 +365,17 @@ fun SettingsScreen(
                     )
                     TextButton(onClick = { showExportBackup = true }) { Text("Export backup") }
                     TextButton(onClick = { importBackupLauncher.launch("application/json") }) { Text("Import backup") }
+                    AutomaticBackupControls(settings.automaticBackup)
                 }
+            }
+
+            item {
+                PrinterNotificationSettingsSection(
+                    profiles = profiles,
+                    settings = settings,
+                    onSave = viewModel::setPrinterNotificationOverrides,
+                    onLowSpoolThresholdChanged = viewModel::setLowSpoolThresholdPercent,
+                )
             }
 
             item {

@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
 import io.github.hermesgadget.zhop.core.model.CardSize
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
+import io.github.hermesgadget.zhop.core.model.PrinterNotificationOverrides
 import io.github.hermesgadget.zhop.core.model.normalizeBaseUrl
 import io.github.hermesgadget.zhop.widget.WidgetPublisher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,6 +173,14 @@ class SettingsViewModel(
 
     fun setCameraTemperatureOverlayEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setCameraTemperatureOverlayEnabled(enabled) }
+    }
+
+    fun setPrinterNotificationOverrides(printerId: String, overrides: PrinterNotificationOverrides?) {
+        viewModelScope.launch { settingsStore.setPrinterNotificationOverrides(printerId, overrides) }
+    }
+
+    fun setLowSpoolThresholdPercent(percent: Int?) {
+        viewModelScope.launch { settingsStore.setLowSpoolThresholdPercent(percent) }
     }
 
     fun movePrinter(id: String, delta: Int) {

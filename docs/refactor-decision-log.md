@@ -101,3 +101,9 @@ These are larger API changes, not local tangles. They remain on the table but we
 - Moonraker/Bambuddy jobs support one-shot approximate scheduling; direct Bambu hides the control.
 - Moonraker gains a local maintenance ledger; Bambu maintenance remains authoritative.
 - Camera supports opt-in local timelapse capture and an optional temperature overlay.
+### v0.4 phase 2B — notifications, backup, presets and macros
+
+- Per-printer notification overrides and deduplicated low-spool alerts use a pure policy layer; global settings remain the fallback.
+- Automatic backup writes plain JSON to a persisted local SAF folder with retention and secret-safe defaults.
+- HTTPS uses system/user CAs with hostname verification; direct Bambu's separate LAN trust path is unchanged.
+- Custom temperature presets and macro recent/favourite state are persisted per printer; existing macro grouping remains intact.

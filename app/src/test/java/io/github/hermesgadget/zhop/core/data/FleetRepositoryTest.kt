@@ -114,6 +114,39 @@ class FleetRepositoryTest {
         assertEquals(a.id to "old", f.driver.starts.last())
     }
 
+    @Test fun scheduledExportWaitsForTheCommittedFleetAndOmitsKeys() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(a, "test-only-key"))
+        val reopened = f.open(this)
+        assertTrue(reopened.profiles.value.isEmpty())
+        val raw = exportAutomaticBackup(reopened, ProfileStore(f.store), AppSettings(), includeSecrets = false)
+        val backup = ZhopJson.decodeFromString<FleetBackup>(raw)
+        assertEquals(listOf(BackupPrinter(a)), backup.printers)
+        assertFalse(raw.contains("test-only-key"))
+        assertEquals(1, reopened.importBackup(raw).imported)
+        assertTrue(reopened.hasSecret(a.id))
+    }
+
+    @Test fun manualRestoreRejectsInvalidFilesBeforeChangingExistingRecords() = runTest {
+        val f = Fixture(this)
+        assertTrue(f.repo.saveProfile(a, "original"))
+        val replacement = BackupPrinter(a.copy(name = "Replacement"), "replacement")
+        val invalid = listOf(
+            "{broken-json",
+            ZhopJson.encodeToString(FleetBackup(app = "Other", printers = listOf(replacement))),
+            ZhopJson.encodeToString(FleetBackup(version = 2, printers = listOf(replacement))),
+            ZhopJson.encodeToString(FleetBackup(printers = listOf(replacement, replacement))),
+            ZhopJson.encodeToString(FleetBackup(printers = listOf(replacement, BackupPrinter(b.copy(name = ""))))),
+        )
+        for (raw in invalid) {
+            val result = f.repo.importBackup(raw)
+            assertNotNull(result.error)
+            assertEquals(0, result.imported)
+            assertEquals(listOf(a), f.repo.profiles.value)
+            assertEquals(listOf("original"), f.staged.values.values.toList())
+        }
+    }
+
     @Test fun backupDoesNotCommitPrefixWhenLaterProfileFails() = runTest {
         val f = Fixture(this)
         f.legacy.failWriteAt = 2
