@@ -1,0 +1,77 @@
+package io.github.hermesgadget.zhop
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import androidx.test.ext.junit.runners.AndroidJUnit4
+
+/**
+ * Instrumentation smoke tests for the main navigation paths. They run against
+ * the debug build, which exposes the local demo driver so the fleet can be
+ * populated without a printer on the network.
+ */
+@RunWith(AndroidJUnit4::class)
+class AppNavigationTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    /**
+     * The demo profile persists between test methods. Load it when absent and
+     * wait for its first snapshot, so every test starts from a usable fleet.
+     */
+    private fun ensureDemoFleet() {
+        compose.waitUntil(10_000) {
+            nodesWithText("Load demo fleet").isNotEmpty() || nodesWithText("Workshop A1 mini").isNotEmpty()
+        }
+        if (nodesWithText("Load demo fleet").isNotEmpty()) {
+            compose.onNodeWithText("Load demo fleet").performClick()
+        }
+        compose.waitUntil(15_000) { nodesWithText("Workshop A1 mini").isNotEmpty() }
+    }
+
+    private fun nodesWithText(text: String) =
+        compose.onAllNodesWithText(text).fetchSemanticsNodes()
+
+    @Test
+    fun demoFleetLoadsAndShowsPrinter() {
+        ensureDemoFleet()
+        compose.onAllNodesWithText("Workshop A1 mini").onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    fun printerDetailOpensFromFleet() {
+        ensureDemoFleet()
+        compose.onAllNodesWithText("Workshop A1 mini").onFirst().performClick()
+        compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }
+        compose.onNodeWithText("Overview").assertIsDisplayed()
+        compose.onNodeWithText("Controls").assertIsDisplayed()
+    }
+
+    @Test
+    fun addPrinterScreenOpens() {
+        compose.onNodeWithContentDescription("Add printer").performClick()
+        compose.onNodeWithText("Choose how Zhop should talk to the printer.").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreenOpens() {
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Theme").assertIsDisplayed()
+        compose.onNodeWithText("Background monitoring").assertIsDisplayed()
+    }
+
+    @Test
+    fun fleetSurvivesRecreate() {
+        ensureDemoFleet()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(15_000) { nodesWithText("Workshop A1 mini").isNotEmpty() }
+        compose.onAllNodesWithText("Workshop A1 mini").onFirst().assertIsDisplayed()
+    }
+}
