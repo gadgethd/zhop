@@ -63,7 +63,7 @@ class ZhopTileService : TileService() {
 
     private fun updateTile(status: WidgetTileStatus) {
         val tile = qsTile ?: return
-        tile.label = "Zhop"
+        tile.label = getString(R.string.app_name)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_zhop)
         tile.state = if (status.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= 29) tile.subtitle = status.subtitle

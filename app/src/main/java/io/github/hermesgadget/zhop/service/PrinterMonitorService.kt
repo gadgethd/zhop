@@ -96,7 +96,7 @@ class PrinterMonitorService : Service() {
 
     private fun handle(snapshot: PrinterSnapshot) {
         val repository = (application as ZhopApplication).container.repository
-        val name = repository.profile(snapshot.printerId)?.name ?: "Printer"
+        val name = repository.profile(snapshot.printerId)?.name ?: getString(R.string.notification_default_printer)
         val previousState = lastStates.put(snapshot.printerId, snapshot.state)
         val stateChanged = previousState != null && previousState != snapshot.state
         val severeMessage = severeMessage(snapshot)
@@ -114,23 +114,23 @@ class PrinterMonitorService : Service() {
                 PrinterState.PRINTING -> {
                     if (previousState == PrinterState.PAUSED) {
                         if (notify.printPaused) {
-                            notifyEvent(name, "Print resumed", snapshot, NotificationEvent.RESUMED)
+                            notifyEvent(name, getString(R.string.notification_print_resumed), snapshot, NotificationEvent.RESUMED)
                         }
                     } else {
                         notificationPolicy.resetProgress(snapshot.printerId)
                         if (notify.printStarted) {
-                            notifyEvent(name, "Print started", snapshot, NotificationEvent.STARTED)
+                            notifyEvent(name, getString(R.string.notification_print_started), snapshot, NotificationEvent.STARTED)
                         }
                     }
                 }
                 PrinterState.PAUSED -> if (notify.printPaused) {
-                    notifyEvent(name, "Print paused", snapshot, NotificationEvent.PAUSED)
+                    notifyEvent(name, getString(R.string.notification_print_paused), snapshot, NotificationEvent.PAUSED)
                 }
                 PrinterState.FINISHED -> {
                     notificationPolicy.resetProgress(snapshot.printerId)
                     cancelProgress(snapshot.printerId)
                     if (notify.printFinished) {
-                        notifyEvent(name, "Print finished", snapshot, NotificationEvent.FINISHED)
+                        notifyEvent(name, getString(R.string.notification_print_finished), snapshot, NotificationEvent.FINISHED)
                     }
                 }
                 PrinterState.FAILED -> {
@@ -139,7 +139,7 @@ class PrinterMonitorService : Service() {
                     if (notify.errors) {
                         notifyEvent(
                             name,
-                            failureMessage ?: "Print failed",
+                            failureMessage ?: getString(R.string.notification_print_failed),
                             snapshot,
                             NotificationEvent.ERROR,
                             highPriority = true,
@@ -171,7 +171,7 @@ class PrinterMonitorService : Service() {
         if (snapshot.state == PrinterState.PRINTING) {
             val percent = ((snapshot.job?.progress ?: 0f) * 100).toInt().coerceIn(0, 99)
             notificationPolicy.progressAlert(snapshot.printerId, percent, notify)?.let { alert ->
-                notifyEvent(name, "${alert.percent}% complete", snapshot, NotificationEvent.PROGRESS)
+                notifyEvent(name, getString(R.string.notification_progress_complete, alert.percent), snapshot, NotificationEvent.PROGRESS)
             }
         } else {
             notificationPolicy.resetProgress(snapshot.printerId)
@@ -200,28 +200,43 @@ class PrinterMonitorService : Service() {
         val failedCount = state.printers.count { it.printerState == PrinterState.FAILED }
         val offlineCount = state.printers.count { it.printerState == PrinterState.OFFLINE }
         val title = when {
-            failedCount > 0 -> "Zhop · printer needs attention"
-            state.printingCount() > 1 -> "Zhop · ${state.printingCount()} printers printing"
-            active?.printerState == PrinterState.PRINTING -> "Zhop is printing"
-            active?.printerState == PrinterState.PAUSED -> "Zhop is paused"
-            active?.printerState == PrinterState.PREPARING -> "Zhop is preparing"
-            else -> "Zhop"
+            failedCount > 0 -> getString(R.string.notification_summary_title_attention)
+            state.printingCount() > 1 ->
+                getString(R.string.notification_summary_title_printing_many, state.printingCount())
+            active?.printerState == PrinterState.PRINTING ->
+                getString(R.string.notification_summary_title_printing)
+            active?.printerState == PrinterState.PAUSED ->
+                getString(R.string.notification_summary_title_paused)
+            active?.printerState == PrinterState.PREPARING ->
+                getString(R.string.notification_summary_title_preparing)
+            else -> getString(R.string.app_name)
         }
         val text = when {
-            failedCount > 0 -> if (failedCount == 1) "1 printer needs attention" else "$failedCount printers need attention"
-            active == null && state.printers.isEmpty() -> "Starting printer monitor"
+            failedCount > 0 -> if (failedCount == 1) {
+                getString(R.string.notification_summary_attention_one)
+            } else {
+                getString(R.string.notification_summary_attention_many, failedCount)
+            }
+            active == null && state.printers.isEmpty() ->
+                getString(R.string.notification_summary_starting)
             active == null && offlineCount == state.printers.size ->
-                "${state.printers.size} printer${if (state.printers.size == 1) "" else "s"} offline"
-            active == null -> "${state.printers.size} printers monitored · all quiet"
+                if (state.printers.size == 1) {
+                    getString(R.string.notification_summary_offline_one, state.printers.size)
+                } else {
+                    getString(R.string.notification_summary_offline_many, state.printers.size)
+                }
+            active == null ->
+                getString(R.string.notification_summary_all_quiet, state.printers.size)
             else -> buildString {
                 append(active.name)
-                active.progress?.let { append(" · $it%") }
+                active.progress?.let { append(" · ${getString(R.string.widget_percent, it)}") }
                 active.remainingSeconds?.let { append(" · ${remainingLabel(it)}") }
             }
         }
         val detail = when {
             active == null -> null
-            active.fileName != null -> "${active.name} · ${active.fileName}"
+            active.fileName != null ->
+                getString(R.string.notification_summary_printer_file, active.name, active.fileName)
             else -> active.name
         }
         val open = PendingIntent.getActivity(
@@ -252,13 +267,13 @@ class PrinterMonitorService : Service() {
                 canPauseResume && active.printerState == PrinterState.PRINTING ->
                     builder.addAction(
                         android.R.drawable.ic_media_pause,
-                        "Pause",
+                        getString(R.string.common_pause),
                         notificationAction(ACTION_PAUSE, active.id),
                     )
                 canPauseResume && active.printerState == PrinterState.PAUSED ->
                     builder.addAction(
                         android.R.drawable.ic_media_play,
-                        "Resume",
+                        getString(R.string.common_resume),
                         notificationAction(ACTION_RESUME, active.id),
                     )
             }
@@ -285,9 +300,10 @@ class PrinterMonitorService : Service() {
     private fun remainingLabel(seconds: Long): String {
         val minutes = (seconds / 60).coerceAtLeast(0)
         return when {
-            minutes >= 60 -> "${minutes / 60}h ${minutes % 60}m left"
-            minutes > 0 -> "${minutes}m left"
-            else -> "finishing"
+            minutes >= 60 ->
+                getString(R.string.notification_remaining_hours_minutes, minutes / 60, minutes % 60)
+            minutes > 0 -> getString(R.string.notification_remaining_minutes, minutes)
+            else -> getString(R.string.notification_remaining_finishing)
         }
     }
 
@@ -405,14 +421,20 @@ class PrinterMonitorService : Service() {
         )
         if (decision.outcome != LowSpoolOutcome.ALERT) return
         val repository = (application as ZhopApplication).container.repository
-        val name = repository.profile(snapshot.printerId)?.name ?: "Printer"
+        val name = repository.profile(snapshot.printerId)?.name ?: getString(R.string.notification_default_printer)
         val summary = decision.alerts.joinToString(" · ") { alert ->
-            val material = alert.material ?: "Filament"
-            "$material ${alert.label} ${alert.percent}% (threshold ${alert.threshold}%)"
+            val material = alert.material ?: getString(R.string.notification_default_material)
+            getString(
+                R.string.notification_low_spool_item,
+                material,
+                alert.label,
+                alert.percent,
+                alert.threshold,
+            )
         }
         postNotification(
             name,
-            "Low filament: $summary",
+            getString(R.string.notification_low_filament, summary),
             snapshot,
             NotificationEvent.LOW_SPOOL,
             null,
@@ -525,19 +547,31 @@ class PrinterMonitorService : Service() {
     private fun createChannels() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_SUMMARY, "Printer monitor", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Ongoing Zhop background monitor"
+            NotificationChannel(
+                CHANNEL_SUMMARY,
+                getString(R.string.notification_channel_monitor),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = getString(R.string.notification_channel_monitor_description)
                 setShowBadge(false)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_EVENTS, "Printer events", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Print started, paused, resumed, finished and progress"
+            NotificationChannel(
+                CHANNEL_EVENTS,
+                getString(R.string.notification_channel_events),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = getString(R.string.notification_channel_events_description)
             },
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALERTS, "Printer errors", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Print failures and printer warnings"
+            NotificationChannel(
+                CHANNEL_ALERTS,
+                getString(R.string.notification_channel_alerts),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = getString(R.string.notification_channel_alerts_description)
             },
         )
     }
