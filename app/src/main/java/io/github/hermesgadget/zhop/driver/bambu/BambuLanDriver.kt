@@ -332,6 +332,7 @@ class BambuLanDriver : PrinterDriver {
             is PrinterCommand.SetFanPercent -> gcode(seq, "M106 S${command.percent.coerceIn(0, 100) * 255 / 100}")
             is PrinterCommand.SetSpeedPercent -> printSpeed(seq, command.percent)
             PrinterCommand.Home -> gcode(seq, "G28")
+            PrinterCommand.MotorsOff -> gcode(seq, "M84")
             is PrinterCommand.StartFile -> startFilePayload(seq, command.file, command.options)
             is PrinterCommand.LoadAmsTray -> buildJsonObject {
                 put("print", buildJsonObject {

@@ -31,6 +31,7 @@ internal object BambuLanMapper {
         Capability.SPEED,
         Capability.FANS,
         Capability.HOME,
+        Capability.MOTORS_OFF,
     )
 
     private val speedPercents = listOf(50, 100, 124, 166)

@@ -17,7 +17,7 @@ enum class ConnectionStatus { CONNECTING, ONLINE, OFFLINE, AUTH_ERROR }
 
 enum class Capability {
     PAUSE_RESUME, CANCEL, TEMPERATURES, AMS, SPEED, JOG, EXTRUDE, FANS,
-    HOME, MACROS, CONSOLE, EMERGENCY_STOP,
+    HOME, MACROS, CONSOLE, EMERGENCY_STOP, MOTORS_OFF,
     BED_MESH, QUEUE_PAUSE, CONFIG, MAINTENANCE_ACTION, HISTORY,
 }
 
@@ -269,6 +269,7 @@ sealed interface PrinterCommand {
     data class SetFanPercent(val percent: Int) : PrinterCommand
     data class SetSpeedPercent(val percent: Int) : PrinterCommand
     data object Home : PrinterCommand
+    data object MotorsOff : PrinterCommand
     data class Jog(val axis: String, val millimeters: Float, val feedrate: Int = 3000) : PrinterCommand
     data class Extrude(val millimeters: Float, val feedrate: Int = 300) : PrinterCommand
     data class RunMacro(val name: String, val parameters: Map<String, String> = emptyMap()) : PrinterCommand

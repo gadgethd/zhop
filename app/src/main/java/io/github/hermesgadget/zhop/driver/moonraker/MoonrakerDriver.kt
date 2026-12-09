@@ -247,6 +247,7 @@ class MoonrakerDriver(
                 PrinterCommand.Resume -> post(profile, apiKey, "/printer/print/resume")
                 PrinterCommand.Cancel -> post(profile, apiKey, "/printer/print/cancel")
                 PrinterCommand.Home -> script(profile, apiKey, "G28")
+                PrinterCommand.MotorsOff -> script(profile, apiKey, "M84")
                 PrinterCommand.EmergencyStop -> post(profile, apiKey, "/printer/emergency_stop")
                 is PrinterCommand.SetNozzleTarget -> script(profile, apiKey, "M104 S${command.celsius}")
                 is PrinterCommand.SetBedTarget -> script(profile, apiKey, "M140 S${command.celsius}")

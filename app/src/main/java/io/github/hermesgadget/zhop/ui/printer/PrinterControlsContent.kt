@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PowerOff
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Terminal
@@ -234,6 +235,7 @@ private fun QuickActions(
     onEstop: () -> Unit,
     onMacros: () -> Unit,
 ) {
+    var confirmMotorsOff by remember { mutableStateOf(false) }
     SectionCard(stringResource(R.string.printer_quick_actions)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -262,6 +264,13 @@ private fun QuickActions(
                     Icon(Icons.Outlined.Home, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.printer_cmd_home))
+                }
+            }
+            if (Capability.MOTORS_OFF in snapshot.capabilities) {
+                OutlinedButton(enabled = !motionLocked, onClick = { confirmMotorsOff = true }) {
+                    Icon(Icons.Outlined.PowerOff, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.printer_cmd_motors_off))
                 }
             }
             snapshot.lightOn?.let { on ->
@@ -297,6 +306,26 @@ private fun QuickActions(
                 }
             }
         }
+    }
+    if (confirmMotorsOff) {
+        AlertDialog(
+            onDismissRequest = { confirmMotorsOff = false },
+            title = { Text(stringResource(R.string.printer_motors_off_title)) },
+            text = { Text(stringResource(R.string.printer_motors_off_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmMotorsOff = false
+                    onCommand(PrinterCommand.MotorsOff)
+                }) {
+                    Text(stringResource(R.string.printer_cmd_motors_off))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmMotorsOff = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
     }
 }
 

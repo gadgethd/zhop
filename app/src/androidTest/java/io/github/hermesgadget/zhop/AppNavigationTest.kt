@@ -1,5 +1,6 @@
 package io.github.hermesgadget.zhop
 
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -52,6 +53,9 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }
         compose.onNodeWithText("Overview").assertIsDisplayed()
         compose.onNodeWithText("Controls").assertIsDisplayed()
+        compose.onNodeWithText("Controls").performClick()
+        compose.waitUntil(10_000) { nodesWithText("Motors off").isNotEmpty() }
+        compose.onNodeWithText("Motors off").assertExists()
     }
 
     @Test

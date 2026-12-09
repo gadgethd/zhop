@@ -25,6 +25,7 @@ object MoonrakerMapper {
         Capability.PAUSE_RESUME, Capability.CANCEL, Capability.TEMPERATURES,
         Capability.MACROS, Capability.CONSOLE, Capability.JOG, Capability.EXTRUDE,
         Capability.FANS, Capability.HOME, Capability.EMERGENCY_STOP, Capability.SPEED,
+        Capability.MOTORS_OFF,
         Capability.BED_MESH, Capability.QUEUE_PAUSE, Capability.CONFIG, Capability.HISTORY,
     )
 
