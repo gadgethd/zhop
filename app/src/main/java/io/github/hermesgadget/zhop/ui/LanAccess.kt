@@ -28,12 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import io.github.hermesgadget.zhop.R
 
 @SuppressLint("InlinedApi")
 internal fun hasLanPermission(context: Context): Boolean =
@@ -85,18 +87,18 @@ internal fun RequireLanAccess(access: LanAccess, content: @Composable () -> Unit
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text("Allow local network access", style = MaterialTheme.typography.headlineSmall)
-                Text("Zhop needs local network access to pair with printers, show their status and send commands.")
+                Text(stringResource(R.string.lan_allow_title), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.lan_allow_body))
                 when (access.state) {
-                    LanAccessState.SETTINGS -> Text("Open App settings, choose Permissions, then allow Local network.")
-                    LanAccessState.RETRY -> Text("Local network access is off. Allow it to reconnect to your printers.")
+                    LanAccessState.SETTINGS -> Text(stringResource(R.string.lan_settings_guidance))
+                    LanAccessState.RETRY -> Text(stringResource(R.string.lan_retry_guidance))
                     else -> Unit
                 }
                 Button(onClick = access.recover) {
                     Text(when (access.state) {
-                        LanAccessState.SETTINGS -> "Open App settings"
-                        LanAccessState.RETRY -> "Retry"
-                        else -> "Allow access"
+                        LanAccessState.SETTINGS -> stringResource(R.string.lan_open_settings)
+                        LanAccessState.RETRY -> stringResource(R.string.common_retry)
+                        else -> stringResource(R.string.lan_allow_access)
                     })
                 }
             }

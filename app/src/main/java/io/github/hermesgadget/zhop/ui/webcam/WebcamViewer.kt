@@ -21,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.WebcamConfig
 import io.github.hermesgadget.zhop.ui.components.CameraTemperatureBadge
 import io.github.hermesgadget.zhop.ui.components.LiveCamera
@@ -38,7 +40,7 @@ fun WebcamViewer(
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (webcams.isEmpty()) {
-            Text("No cameras configured", color = Color.White, modifier = Modifier.align(Alignment.Center))
+            Text(stringResource(R.string.webcam_none), color = Color.White, modifier = Modifier.align(Alignment.Center))
         } else {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 val camera = webcams[page]
@@ -50,7 +52,7 @@ fun WebcamViewer(
                         rotationDegrees = camera.rotation,
                         flipHorizontal = camera.flipH,
                         flipVertical = camera.flipV,
-                        contentDescription = "${camera.name} camera",
+                        contentDescription = stringResource(R.string.webcam_camera_description, camera.name),
                     )
                     Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(24.dp),
@@ -71,7 +73,7 @@ fun WebcamViewer(
                         }
                         if (webcams.size > 1) {
                             Text(
-                                "${page + 1} / ${webcams.size}",
+                                stringResource(R.string.webcam_page_indicator, page + 1, webcams.size),
                                 color = Color.White.copy(alpha = 0.8f),
                                 style = MaterialTheme.typography.labelSmall,
                             )
@@ -85,7 +87,7 @@ fun WebcamViewer(
             modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
                 .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50)),
         ) {
-            Icon(Icons.Outlined.Close, contentDescription = "Close camera", tint = Color.White)
+            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.webcam_close), tint = Color.White)
         }
     }
 }

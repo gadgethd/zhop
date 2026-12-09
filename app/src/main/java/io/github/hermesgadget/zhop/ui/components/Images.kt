@@ -26,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.net.LanHttp
 import io.github.hermesgadget.zhop.core.net.PrivateNetworkInterceptor
 import kotlinx.coroutines.Dispatchers
@@ -181,10 +183,10 @@ fun NetworkImage(
                 )
                 Text(
                     when {
-                        url == null -> "No camera"
-                        loading -> "Loading camera"
-                        failed -> "Camera unavailable"
-                        else -> "Camera"
+                        url == null -> stringResource(R.string.components_no_camera)
+                        loading -> stringResource(R.string.components_loading_camera)
+                        failed -> stringResource(R.string.components_camera_unavailable)
+                        else -> stringResource(R.string.components_camera)
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

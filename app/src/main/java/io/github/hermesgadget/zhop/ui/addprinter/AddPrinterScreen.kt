@@ -32,9 +32,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 import io.github.hermesgadget.zhop.ui.components.uiSpec
@@ -59,10 +61,10 @@ fun AddPrinterScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
-                title = { Text("Add printer") },
+                title = { Text(stringResource(R.string.addprinter_title)) },
             )
         },
     ) { padding ->
@@ -74,7 +76,7 @@ fun AddPrinterScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Choose how Zhop should talk to the printer.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.addprinter_choose_driver), style = MaterialTheme.typography.bodyMedium)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -83,25 +85,25 @@ fun AddPrinterScreen(
                     enabled = editingEnabled,
                     selected = state.driver == DriverType.MOONRAKER,
                     onClick = { viewModel.setDriver(DriverType.MOONRAKER) },
-                    label = { Text("Klipper / Moonraker") },
+                    label = { Text(stringResource(R.string.addprinter_driver_klipper_moonraker)) },
                 )
                 FilterChip(
                     enabled = editingEnabled,
                     selected = state.driver == DriverType.BAMBUDDY,
                     onClick = { viewModel.setDriver(DriverType.BAMBUDDY) },
-                    label = { Text("Bambu via Bambuddy") },
+                    label = { Text(stringResource(R.string.addprinter_driver_bambuddy)) },
                 )
                 FilterChip(
                     enabled = editingEnabled,
                     selected = state.driver == DriverType.BAMBU_LAN,
                     onClick = { viewModel.setDriver(DriverType.BAMBU_LAN) },
-                    label = { Text("Bambu Lab (LAN)") },
+                    label = { Text(stringResource(R.string.addprinter_driver_bambu_lan)) },
                 )
             }
 
             if (state.driver.uiSpec().serialField) {
                 Text(
-                    "Normal LAN-only pairing: enter the printer IP, serial number and the access code shown on the printer. Live status, notifications, controls, AMS, the SD-card library and the A1/P1 camera work directly. Some firmware versions require LAN Only mode plus Developer Mode for controls; X1 cameras and print history need Bambuddy.",
+                    stringResource(R.string.addprinter_bambu_lan_help),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -112,7 +114,7 @@ fun AddPrinterScreen(
                     value = state.name,
                     onValueChange = viewModel::setName,
                     enabled = editingEnabled,
-                    label = { Text("Printer name (optional)") },
+                    label = { Text(stringResource(R.string.addprinter_name_optional)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -124,7 +126,7 @@ fun AddPrinterScreen(
                 enabled = editingEnabled,
                 label = {
                     Text(
-                        state.driver.uiSpec().addressLabel,
+                        stringResource(state.driver.uiSpec().addressLabel),
                     )
                 },
                 placeholder = {
@@ -141,8 +143,8 @@ fun AddPrinterScreen(
                     value = state.serial,
                     onValueChange = viewModel::setSerial,
                     enabled = editingEnabled,
-                    label = { Text("Printer serial number") },
-                    placeholder = { Text("0309...") },
+                    label = { Text(stringResource(R.string.addprinter_serial_number)) },
+                    placeholder = { Text(stringResource(R.string.addprinter_serial_placeholder)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -154,8 +156,10 @@ fun AddPrinterScreen(
                 enabled = editingEnabled,
                 label = {
                     Text(
-                        if (state.driver == DriverType.BAMBU_LAN) "LAN access code"
-                        else "API key (optional)",
+                        stringResource(
+                            if (state.driver == DriverType.BAMBU_LAN) R.string.addprinter_lan_access_code
+                            else R.string.addprinter_api_key_optional,
+                        ),
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -172,18 +176,18 @@ fun AddPrinterScreen(
                     CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.padding(horizontal = 4.dp))
                 }
-                Text(if (state.testing) "Testing…" else "Test connection")
+                Text(stringResource(if (state.testing) R.string.addprinter_testing else R.string.addprinter_test_connection))
             }
 
             state.probe?.let { probe ->
-                SectionCard(if (probe.ok) "Connected" else "Connection problem") {
+                SectionCard(stringResource(if (probe.ok) R.string.addprinter_connected else R.string.addprinter_connection_problem)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(
                             if (probe.ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
                             contentDescription = null,
                             tint = if (probe.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         )
-                        Text(probe.name ?: "Unknown printer", style = MaterialTheme.typography.titleMedium)
+                        Text(probe.name ?: stringResource(R.string.addprinter_unknown_printer), style = MaterialTheme.typography.titleMedium)
                     }
                     probe.model?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     probe.firmware?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -192,7 +196,7 @@ fun AddPrinterScreen(
             }
 
             if (state.driver.uiSpec().discoverySupported && state.discovered.isNotEmpty()) {
-                SectionCard("Printers found") {
+                SectionCard(stringResource(R.string.addprinter_printers_found)) {
                     state.discovered.forEach { printer ->
                         Row(
                             Modifier.fillMaxWidth(),
@@ -228,11 +232,11 @@ fun AddPrinterScreen(
                     CircularProgressIndicator(Modifier.height(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.padding(horizontal = 4.dp))
                 }
-                Text("Save printer")
+                Text(stringResource(R.string.addprinter_save_printer))
             }
 
             Text(
-                "Zhop only talks to devices on your local network. No cloud account or telemetry.",
+                stringResource(R.string.addprinter_footer),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

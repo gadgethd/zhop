@@ -1,15 +1,17 @@
 package io.github.hermesgadget.zhop.ui.components
 
+import androidx.annotation.StringRes
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.DriverType
 
 /** Everything the add/edit forms need to describe a driver without branching in each screen. */
 data class DriverUiSpec(
-    val displayName: String,
-    val cardSubtitle: String,
+    @StringRes val displayName: Int,
+    @StringRes val cardSubtitle: Int,
     val defaultName: String,
-    val addressLabel: String,
+    @StringRes val addressLabel: Int,
     val addressPlaceholder: String,
-    val credentialLabel: String,
+    @StringRes val credentialLabel: Int,
     val credentialRequired: Boolean,
     val serialField: Boolean,
     val discoverySupported: Boolean,
@@ -17,41 +19,38 @@ data class DriverUiSpec(
 
 fun DriverType.uiSpec(): DriverUiSpec = when (this) {
     DriverType.MOONRAKER -> DriverUiSpec(
-        displayName = "Klipper / Moonraker",
-        cardSubtitle = "Klipper · Moonraker",
+        displayName = R.string.components_driver_klipper_moonraker,
+        cardSubtitle = R.string.components_driver_klipper_subtitle,
         defaultName = "Klipper printer",
-        addressLabel = "Moonraker URL",
+        addressLabel = R.string.components_driver_moonraker_url,
         addressPlaceholder = "http://printer.local:7125",
-        credentialLabel = "API key (optional)",
+        credentialLabel = R.string.components_driver_api_key_optional,
         credentialRequired = false,
         serialField = false,
         discoverySupported = false,
     )
     DriverType.BAMBUDDY -> DriverUiSpec(
-        displayName = "Bambu / Bambuddy",
-        cardSubtitle = "Bambu Lab · Bambuddy",
+        displayName = R.string.components_driver_bambuddy,
+        cardSubtitle = R.string.components_driver_bambuddy_subtitle,
         defaultName = "Bambuddy printer",
-        addressLabel = "Bambuddy URL",
+        addressLabel = R.string.components_driver_bambuddy_url,
         addressPlaceholder = "http://bambuddy.local:8000",
-        credentialLabel = "Bambuddy API key (optional)",
+        credentialLabel = R.string.components_driver_bambuddy_api_key_optional,
         credentialRequired = false,
         serialField = false,
         discoverySupported = true,
     )
     DriverType.BAMBU_LAN -> DriverUiSpec(
-        displayName = "Bambu Lab (LAN)",
-        cardSubtitle = "Bambu Lab · LAN",
+        displayName = R.string.components_driver_bambu_lan,
+        cardSubtitle = R.string.components_driver_bambu_lan_subtitle,
         defaultName = "Bambu Lab printer",
-        addressLabel = "Printer address",
+        addressLabel = R.string.components_driver_printer_address,
         addressPlaceholder = "printer.local",
-        credentialLabel = "LAN access code",
+        credentialLabel = R.string.components_driver_lan_access_code,
         credentialRequired = true,
         serialField = true,
         discoverySupported = false,
     )
 }
 
-fun DriverType.displayName(): String = uiSpec().displayName
-fun DriverType.cardSubtitle(): String = uiSpec().cardSubtitle
-fun DriverType.addressLabel(): String = uiSpec().addressLabel
 fun DriverType.defaultPrinterName(): String = uiSpec().defaultName

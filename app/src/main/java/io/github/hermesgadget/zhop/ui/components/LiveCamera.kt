@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.net.LanHttp
 import io.github.hermesgadget.zhop.core.net.PrivateNetworkInterceptor
 import kotlinx.coroutines.CancellationException
@@ -93,7 +95,7 @@ fun LiveCamera(
                     contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
                 ) {
-                    Text("LIVE", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                    Text(stringResource(R.string.components_live_badge), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }
         } else {

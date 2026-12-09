@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewModelScope
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.data.AutomaticBackups
 import io.github.hermesgadget.zhop.core.data.BackupScheduler
 import io.github.hermesgadget.zhop.core.data.BackupSettingsError
@@ -61,39 +63,39 @@ internal fun AutomaticBackupControls(settings: AutomaticBackupSettings) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BackupToggle("Automatic backups", settings.enabled, !busy && settings.destinationTreeUri != null, controls::setEnabled)
-        Text("Save plain JSON to a folder on this device. Android may delay scheduled backups.")
+        BackupToggle(stringResource(R.string.settings_automatic_backups), settings.enabled, !busy && settings.destinationTreeUri != null, controls::setEnabled)
+        Text(stringResource(R.string.settings_automatic_backups_summary))
         TextButton(enabled = !busy, onClick = {
             picker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
             })
-        }) { Text(if (settings.destinationTreeUri == null) "Choose local folder" else "Change backup folder") }
+        }) { Text(stringResource(if (settings.destinationTreeUri == null) R.string.settings_choose_local_folder else R.string.settings_change_backup_folder)) }
         if (settings.destinationTreeUri != null) {
-            BackupChoices("Repeat every", settings.intervalDays, listOf(1, 3, 7), "d", !busy, controls::setInterval)
-            BackupChoices("Backups to keep in this folder", settings.retentionCount, listOf(3, 7, 14), "", !busy, controls::setRetention)
-            BackupToggle("Include saved keys", settings.includeSecrets, !busy) {
+            BackupChoices(stringResource(R.string.settings_repeat_every), settings.intervalDays, listOf(1, 3, 7), "d", !busy, controls::setInterval)
+            BackupChoices(stringResource(R.string.settings_backups_to_keep), settings.retentionCount, listOf(3, 7, 14), "", !busy, controls::setRetention)
+            BackupToggle(stringResource(R.string.settings_include_saved_keys), settings.includeSecrets, !busy) {
                 if (it) confirmKeys = true else controls.setIncludeSecrets(false)
             }
-            Text(if (settings.includeSecrets) "Saved keys are included as readable text." else "Saved keys are not included.")
+            Text(stringResource(if (settings.includeSecrets) R.string.settings_saved_keys_included else R.string.settings_saved_keys_not_included))
         }
-        settings.nextRunAtEpochMillis?.let { Text(backupTime("Next backup (approx.)", it)) }
-        settings.lastSuccessAtEpochMillis?.let { Text(backupTime("Last backup saved", it)) }
-        settings.lastFailureAtEpochMillis?.let { Text(backupTime("Last failure", it)) }
+        settings.nextRunAtEpochMillis?.let { Text(backupTime(stringResource(R.string.settings_next_backup_approx), it)) }
+        settings.lastSuccessAtEpochMillis?.let { Text(backupTime(stringResource(R.string.settings_last_backup_saved), it)) }
+        settings.lastFailureAtEpochMillis?.let { Text(backupTime(stringResource(R.string.settings_last_failure), it)) }
         (error ?: settings.lastFailureReason)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 
     if (confirmKeys) {
         AlertDialog(
             onDismissRequest = { confirmKeys = false },
-            title = { Text("Include saved keys?") },
-            text = { Text("Anyone who can read these backup files can read your printer API keys and access codes. Only use a folder you trust.") },
+            title = { Text(stringResource(R.string.settings_include_saved_keys_title)) },
+            text = { Text(stringResource(R.string.settings_include_saved_keys_body)) },
             confirmButton = { TextButton(onClick = {
                 confirmKeys = false
                 controls.setIncludeSecrets(true)
-            }) { Text("Include keys") } },
-            dismissButton = { TextButton(onClick = { confirmKeys = false }) { Text("Cancel") } },
+            }) { Text(stringResource(R.string.settings_include_keys)) } },
+            dismissButton = { TextButton(onClick = { confirmKeys = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -113,13 +115,18 @@ private fun BackupChoices(label: String, value: Int, choices: List<Int>, suffix:
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         (choices + value).distinct().sorted().forEach { option ->
             FilterChip(selected = option == value, onClick = { change(option) }, enabled = enabled,
-                label = { Text(if (suffix.isEmpty()) "$option" else "$option $suffix") })
+                label = { Text(if (suffix.isEmpty()) "$option" else stringResource(R.string.settings_backup_interval_option, option, suffix)) })
         }
     }
 }
 
+@Composable
 private fun backupTime(label: String, time: Long): String =
-    "$label: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(time))}"
+    stringResource(
+        R.string.settings_backup_time,
+        label,
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(time)),
+    )
 
 internal class AutomaticBackupViewModel(private val scheduler: BackupScheduler) : ViewModel() {
     private val _busy = MutableStateFlow(false)

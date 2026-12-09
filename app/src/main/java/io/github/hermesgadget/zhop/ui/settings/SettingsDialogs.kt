@@ -16,12 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.CardSize
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
-import io.github.hermesgadget.zhop.ui.components.addressLabel
 import io.github.hermesgadget.zhop.ui.components.uiSpec
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -35,19 +36,19 @@ internal fun NewGroupDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New group") },
+        title = { Text(stringResource(R.string.settings_new_group)) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = onNameChange,
-                label = { Text("Group name") },
+                label = { Text(stringResource(R.string.settings_group_name)) },
                 singleLine = true,
             )
         },
         confirmButton = {
-            TextButton(onClick = onCreate, enabled = name.isNotBlank()) { Text("Create") }
+            TextButton(onClick = onCreate, enabled = name.isNotBlank()) { Text(stringResource(R.string.settings_create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -62,17 +63,17 @@ internal fun EditGroupDialog(
     var ids by remember(group.id) { mutableStateOf(group.printerIds) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit group") },
+        title = { Text(stringResource(R.string.settings_edit_group)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Group name") },
+                    label = { Text(stringResource(R.string.settings_group_name)) },
                     singleLine = true,
                 )
                 if (profiles.isEmpty()) {
-                    Text("No printers configured", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.settings_no_printers_configured), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     profiles.forEach { profile ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,9 +93,9 @@ internal fun EditGroupDialog(
             TextButton(
                 onClick = { onSave(group.copy(name = name.trim(), printerIds = ids)) },
                 enabled = name.isNotBlank(),
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -115,40 +116,40 @@ internal fun EditPrinterDialog(
     var cardSize by remember(profile.id) { mutableStateOf(profile.cardSize) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit printer") },
+        title = { Text(stringResource(R.string.settings_edit_printer)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.common_name)) },
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
-                    label = { Text(profile.driver.addressLabel()) },
+                    label = { Text(stringResource(profile.driver.uiSpec().addressLabel)) },
                     singleLine = true,
                 )
                 if (profile.driver.uiSpec().serialField) {
                     OutlinedTextField(
                         value = serial,
                         onValueChange = { serial = it },
-                        label = { Text("Serial number") },
+                        label = { Text(stringResource(R.string.settings_serial_number)) },
                         singleLine = true,
                     )
                 }
-                Text("Card size", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.settings_card_size), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = cardSize == CardSize.COMPACT,
                         onClick = { cardSize = CardSize.COMPACT },
-                        label = { Text("Compact") },
+                        label = { Text(stringResource(R.string.settings_card_size_compact)) },
                     )
                     FilterChip(
                         selected = cardSize != CardSize.COMPACT,
                         onClick = { cardSize = CardSize.STANDARD },
-                        label = { Text("With camera") },
+                        label = { Text(stringResource(R.string.settings_card_size_with_camera)) },
                     )
                 }
                 OutlinedTextField(
@@ -156,14 +157,14 @@ internal fun EditPrinterDialog(
                     onValueChange = { apiKey = it },
                     label = {
                         Text(
-                            "${profile.driver.uiSpec().credentialLabel} (leave blank to keep)",
+                            stringResource(R.string.settings_credential_keep_hint, stringResource(profile.driver.uiSpec().credentialLabel)),
                         )
                     },
                     singleLine = true,
                 )
                 if (hasSecret) {
                     TextButton(onClick = onClearKey) {
-                        Text("Remove saved credential")
+                        Text(stringResource(R.string.settings_remove_saved_credential))
                     }
                 }
             }
@@ -173,9 +174,9 @@ internal fun EditPrinterDialog(
                 onClick = { onSave(name, baseUrl, serial, apiKey, cardSize) },
                 enabled = name.isNotBlank() && baseUrl.isNotBlank() &&
                     (!profile.driver.uiSpec().serialField || serial.isNotBlank()),
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -188,25 +189,25 @@ internal fun ExportBackupDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export backup") },
+        title = { Text(stringResource(R.string.settings_export_backup)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("The file contains printer addresses and groups.")
+                Text(stringResource(R.string.settings_export_backup_body))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = includeSecrets, onCheckedChange = onIncludeSecretsChange)
-                    Text("Include API keys")
+                    Text(stringResource(R.string.settings_include_api_keys))
                 }
                 if (includeSecrets) {
                     Text(
-                        "The backup will contain your printer API keys. Keep the file private.",
+                        stringResource(R.string.settings_include_api_keys_warning),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onExport) { Text("Export") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onExport) { Text(stringResource(R.string.settings_export)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -214,9 +215,9 @@ internal fun ExportBackupDialog(
 internal fun BackupMessageDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Backup") },
+        title = { Text(stringResource(R.string.settings_backup)) },
         text = { Text(message) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
     )
 }
 
@@ -228,9 +229,9 @@ internal fun RemovePrinterDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Remove ${profile.name}?") },
-        text = { Text("This removes the printer from Zhop. It does not change the printer itself.") },
-        confirmButton = { TextButton(onClick = onRemove) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(stringResource(R.string.settings_remove_printer_title, profile.name)) },
+        text = { Text(stringResource(R.string.settings_remove_printer_body)) },
+        confirmButton = { TextButton(onClick = onRemove) { Text(stringResource(R.string.common_remove)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }

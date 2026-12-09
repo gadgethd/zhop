@@ -22,9 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.model.PrinterNotificationOverrides
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
@@ -46,14 +48,14 @@ fun PrinterNotificationSettingsSection(
     var editing by remember { mutableStateOf<PrinterProfile?>(null) }
     var editingThreshold by remember { mutableStateOf(false) }
 
-    SectionCard("Per-printer notifications", modifier) {
+    SectionCard(stringResource(R.string.settings_per_printer_notifications), modifier) {
         Text(
-            "Override the global event switches for one printer. Muting always wins.",
+            stringResource(R.string.settings_per_printer_summary),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (profiles.isEmpty()) {
-            Text("No printers configured.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.settings_no_printers_configured_period), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -61,10 +63,12 @@ fun PrinterNotificationSettingsSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                settings.lowSpoolThresholdPercent?.let { "Low-spool threshold: $it%" } ?: "Low-spool threshold: Off",
+                settings.lowSpoolThresholdPercent?.let {
+                    stringResource(R.string.settings_low_spool_threshold_percent, it)
+                } ?: stringResource(R.string.settings_low_spool_threshold_off),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton(onClick = { editingThreshold = true }) { Text("Set") }
+            TextButton(onClick = { editingThreshold = true }) { Text(stringResource(R.string.common_set)) }
         }
         profiles.forEach { profile ->
             val overrides = settings.printerNotificationOverrides[profile.id]
@@ -82,7 +86,7 @@ fun PrinterNotificationSettingsSection(
                     )
                 }
                 TextButton(onClick = { editing = profile }) {
-                    Text(if (overrides == null) "Customise" else "Edit")
+                    Text(stringResource(if (overrides == null) R.string.settings_customise else R.string.common_edit))
                 }
             }
         }
@@ -117,14 +121,14 @@ private fun LowSpoolThresholdDialog(current: Int?, onSave: (Int?) -> Unit, onDis
     val valid = text.isBlank() || parsed in 0..100
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Low-spool threshold") },
+        title = { Text(stringResource(R.string.settings_low_spool_threshold)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Notify when an AMS tray is at or below this percentage. Leave blank to turn low-spool alerts off.")
+                Text(stringResource(R.string.settings_low_spool_threshold_body))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Percentage (0–100)") },
+                    label = { Text(stringResource(R.string.settings_percentage_range)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = !valid,
@@ -132,26 +136,32 @@ private fun LowSpoolThresholdDialog(current: Int?, onSave: (Int?) -> Unit, onDis
             }
         },
         confirmButton = {
-            TextButton(enabled = valid, onClick = { onSave(parsed.takeIf { text.isNotBlank() }) }) { Text("Save") }
+            TextButton(enabled = valid, onClick = { onSave(parsed.takeIf { text.isNotBlank() }) }) { Text(stringResource(R.string.common_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
+@Composable
 private fun overrideSummary(overrides: PrinterNotificationOverrides?): String {
-    if (overrides == null) return "Using global settings"
-    if (overrides.muted) return "Muted · no notifications"
-    val custom = buildList {
-        if (overrides.notifyPrintStarted != null) add("started")
-        if (overrides.notifyPrintFinished != null) add("finished")
-        if (overrides.notifyPrintPaused != null) add("pause/resume")
-        if (overrides.notifyErrors != null) add("errors")
-        if (overrides.notifyStatusMessages != null) add("status")
-        if (overrides.notifyProgress != null || overrides.progressNotifyStep != null) add("progress")
-        if (overrides.notifyCameraImage != null) add("camera image")
-        if (overrides.notifyLowSpool != null) add("low spool")
+    if (overrides == null) return stringResource(R.string.settings_using_global_settings)
+    if (overrides.muted) return stringResource(R.string.settings_muted_no_notifications)
+    val custom = mutableListOf<String>()
+    if (overrides.notifyPrintStarted != null) custom += stringResource(R.string.settings_override_started)
+    if (overrides.notifyPrintFinished != null) custom += stringResource(R.string.settings_override_finished)
+    if (overrides.notifyPrintPaused != null) custom += stringResource(R.string.settings_override_pause_resume)
+    if (overrides.notifyErrors != null) custom += stringResource(R.string.settings_override_errors)
+    if (overrides.notifyStatusMessages != null) custom += stringResource(R.string.settings_override_status)
+    if (overrides.notifyProgress != null || overrides.progressNotifyStep != null) {
+        custom += stringResource(R.string.settings_override_progress)
     }
-    return if (custom.isEmpty()) "Using global settings" else "Custom: ${custom.joinToString()}"
+    if (overrides.notifyCameraImage != null) custom += stringResource(R.string.settings_override_camera_image)
+    if (overrides.notifyLowSpool != null) custom += stringResource(R.string.settings_override_low_spool)
+    return if (custom.isEmpty()) {
+        stringResource(R.string.settings_using_global_settings)
+    } else {
+        stringResource(R.string.settings_override_custom, custom.joinToString())
+    }
 }
 
 @Composable
@@ -188,7 +198,7 @@ private fun PrinterNotificationOverrideDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "Inherit uses the global switch. An explicit on or off applies only to this printer.",
+                    stringResource(R.string.settings_override_inherit_summary),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -197,21 +207,21 @@ private fun PrinterNotificationOverrideDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Mute this printer", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.settings_mute_printer), style = MaterialTheme.typography.bodyLarge)
                     Switch(checked = muted, onCheckedChange = { muted = it })
                 }
                 if (!muted) {
-                    EventOverride("Print started", started, global.notifyPrintStarted) { started = it }
-                    EventOverride("Print finished", finished, global.notifyPrintFinished) { finished = it }
-                    EventOverride("Pause / resume", paused, global.notifyPrintPaused) { paused = it }
-                    EventOverride("Errors and failures", errors, global.notifyErrors) { errors = it }
-                    EventOverride("Status messages", status, global.notifyStatusMessages) { status = it }
-                    EventOverride("Progress", progress, global.notifyProgress) { progress = it }
+                    EventOverride(stringResource(R.string.settings_print_started), started, global.notifyPrintStarted) { started = it }
+                    EventOverride(stringResource(R.string.settings_print_finished), finished, global.notifyPrintFinished) { finished = it }
+                    EventOverride(stringResource(R.string.settings_event_pause_resume), paused, global.notifyPrintPaused) { paused = it }
+                    EventOverride(stringResource(R.string.settings_event_errors_failures), errors, global.notifyErrors) { errors = it }
+                    EventOverride(stringResource(R.string.settings_status_messages), status, global.notifyStatusMessages) { status = it }
+                    EventOverride(stringResource(R.string.settings_event_progress), progress, global.notifyProgress) { progress = it }
                     OutlinedTextField(
                         value = stepText,
                         onValueChange = { stepText = it.filter(Char::isDigit).take(2) },
                         label = {
-                            Text("Progress step % (blank = global ${global.progressNotifyStep})")
+                            Text(stringResource(R.string.settings_progress_step_hint, global.progressNotifyStep))
                         },
                         singleLine = true,
                         isError = !stepValid,
@@ -219,20 +229,22 @@ private fun PrinterNotificationOverrideDialog(
                     )
                     if (!stepValid) {
                         Text(
-                            "Use a step from 5 to 50, or leave blank.",
+                            stringResource(R.string.settings_progress_step_error),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    EventOverride("Camera image", camera, global.notifyCameraImage) { camera = it }
+                    EventOverride(stringResource(R.string.settings_event_camera_image), camera, global.notifyCameraImage) { camera = it }
                     EventOverride(
-                        "Low spool",
+                        stringResource(R.string.settings_event_low_spool),
                         lowSpool,
                         global.lowSpoolThresholdPercent != null,
                     ) { lowSpool = it }
                     Text(
-                        global.lowSpoolThresholdPercent?.let { "Low-spool threshold: $it% (global)." }
-                            ?: "Low-spool notifications are off until a global threshold is set.",
+                        global.lowSpoolThresholdPercent?.let {
+                            stringResource(R.string.settings_low_spool_threshold_percent_global, it)
+                        }
+                            ?: stringResource(R.string.settings_low_spool_off_global),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -257,12 +269,12 @@ private fun PrinterNotificationOverrideDialog(
                     )
                     onSave(if (value.isEmpty()) null else value)
                 },
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { onSave(null) }) { Text("Use global") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = { onSave(null) }) { Text(stringResource(R.string.settings_use_global)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
             }
         },
     )
@@ -295,7 +307,7 @@ private fun EventOverride(
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Global ${if (global) "on" else "off"}",
+                stringResource(if (global) R.string.settings_global_on else R.string.settings_global_off),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -304,17 +316,17 @@ private fun EventOverride(
             FilterChip(
                 selected = value == null,
                 onClick = { onChange(null) },
-                label = { Text("Inherit") },
+                label = { Text(stringResource(R.string.settings_inherit)) },
             )
             FilterChip(
                 selected = value == true,
                 onClick = { onChange(true) },
-                label = { Text("On") },
+                label = { Text(stringResource(R.string.common_on)) },
             )
             FilterChip(
                 selected = value == false,
                 onClick = { onChange(false) },
-                label = { Text("Off") },
+                label = { Text(stringResource(R.string.common_off)) },
             )
         }
     }

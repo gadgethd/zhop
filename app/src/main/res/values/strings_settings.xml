@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings screen and dialogs. -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_colour">Dynamic colour</string>
+    <string name="settings_dynamic_colour_summary">Use the Android wallpaper palette</string>
+    <string name="settings_amoled">AMOLED black</string>
+    <string name="settings_amoled_summary">Pure black surfaces in dark mode</string>
+    <string name="settings_monitoring">Monitoring</string>
+    <string name="settings_background_monitoring">Background monitoring</string>
+    <string name="settings_background_monitoring_summary">Local-only alerts for the events you choose below. No cloud relay.</string>
+    <string name="settings_notification_permission_required">Notification permission is required for background monitoring.</string>
+    <string name="settings_notify_me_about">Notify me about</string>
+    <string name="settings_print_started">Print started</string>
+    <string name="settings_print_started_summary">A new job begins printing.</string>
+    <string name="settings_print_finished">Print finished</string>
+    <string name="settings_print_finished_summary">The job completes successfully.</string>
+    <string name="settings_pause_and_resume">Pause and resume</string>
+    <string name="settings_pause_and_resume_summary">The printer pauses or continues a job.</string>
+    <string name="settings_errors_and_warnings">Errors and warnings</string>
+    <string name="settings_errors_and_warnings_summary">Failures and messages reported by the printer.</string>
+    <string name="settings_status_messages">Status messages</string>
+    <string name="settings_status_messages_summary">M117 and short status text from the printer.</string>
+    <string name="settings_progress_updates">Progress updates</string>
+    <string name="settings_progress_updates_summary">Periodic snapshots while a job is printing.</string>
+    <string name="settings_progress_interval">Progress interval</string>
+    <string name="settings_percent">%1$d%%</string>
+    <string name="settings_camera_snapshots">Camera snapshots</string>
+    <string name="settings_camera_snapshots_summary">Attach the latest camera image when the printer provides one.</string>
+    <string name="settings_temperature_overlay">Temperature overlay</string>
+    <string name="settings_temperature_overlay_summary">Show nozzle and bed temperatures on the live camera.</string>
+    <string name="settings_keep_screen_awake">Keep screen awake</string>
+    <string name="settings_keep_screen_awake_summary">Keep the printer detail screen on while a print is running.</string>
+    <string name="settings_printers">Printers</string>
+    <string name="settings_no_printers_configured">No printers configured</string>
+    <string name="settings_more_options_for_printer">More options for %1$s</string>
+    <string name="settings_move_up">Move up</string>
+    <string name="settings_move_down">Move down</string>
+    <string name="settings_printer_groups">Printer groups</string>
+    <string name="settings_no_groups">No groups yet. Group printers to filter the fleet view.</string>
+    <string name="settings_printer_count">%1$d printers</string>
+    <string name="settings_delete_group">Delete %1$s</string>
+    <string name="settings_new_group">New group</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_export_summary">Export printers, groups and appearance settings as a JSON file.</string>
+    <string name="settings_export_backup">Export backup</string>
+    <string name="settings_import_backup">Import backup</string>
+    <string name="settings_backup_write_failed">Could not write the backup file.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_version">Zhop %1$s</string>
+    <string name="settings_about_description">A LAN-only fleet dashboard for Klipper and Bambu Lab printers.</string>
+    <string name="settings_about_license">GPL-3.0-or-later · no telemetry · no cloud</string>
+    <string name="settings_delete_group_title">Delete %1$s?</string>
+    <string name="settings_delete_group_body">This removes the group from Zhop. The printers stay in the fleet.</string>
+
+    <!-- Settings dialogs. -->
+    <string name="settings_group_name">Group name</string>
+    <string name="settings_create">Create</string>
+    <string name="settings_edit_group">Edit group</string>
+    <string name="settings_edit_printer">Edit printer</string>
+    <string name="settings_serial_number">Serial number</string>
+    <string name="settings_card_size">Card size</string>
+    <string name="settings_card_size_compact">Compact</string>
+    <string name="settings_card_size_with_camera">With camera</string>
+    <string name="settings_credential_keep_hint">%1$s (leave blank to keep)</string>
+    <string name="settings_remove_saved_credential">Remove saved credential</string>
+    <string name="settings_export_backup_body">The file contains printer addresses and groups.</string>
+    <string name="settings_include_api_keys">Include API keys</string>
+    <string name="settings_include_api_keys_warning">The backup will contain your printer API keys. Keep the file private.</string>
+    <string name="settings_export">Export</string>
+    <string name="settings_remove_printer_title">Remove %1$s?</string>
+    <string name="settings_remove_printer_body">This removes the printer from Zhop. It does not change the printer itself.</string>
+
+    <!-- Per-printer notification settings. -->
+    <string name="settings_per_printer_notifications">Per-printer notifications</string>
+    <string name="settings_per_printer_summary">Override the global event switches for one printer. Muting always wins.</string>
+    <string name="settings_no_printers_configured_period">No printers configured.</string>
+    <string name="settings_low_spool_threshold">Low-spool threshold</string>
+    <string name="settings_low_spool_threshold_percent">Low-spool threshold: %1$d%%</string>
+    <string name="settings_low_spool_threshold_off">Low-spool threshold: Off</string>
+    <string name="settings_customise">Customise</string>
+    <string name="settings_low_spool_threshold_body">Notify when an AMS tray is at or below this percentage. Leave blank to turn low-spool alerts off.</string>
+    <string name="settings_percentage_range">Percentage (0–100)</string>
+    <string name="settings_using_global_settings">Using global settings</string>
+    <string name="settings_muted_no_notifications">Muted · no notifications</string>
+    <string name="settings_override_started">started</string>
+    <string name="settings_override_finished">finished</string>
+    <string name="settings_override_pause_resume">pause/resume</string>
+    <string name="settings_override_errors">errors</string>
+    <string name="settings_override_status">status</string>
+    <string name="settings_override_progress">progress</string>
+    <string name="settings_override_camera_image">camera image</string>
+    <string name="settings_override_low_spool">low spool</string>
+    <string name="settings_override_custom">Custom: %1$s</string>
+    <string name="settings_override_inherit_summary">Inherit uses the global switch. An explicit on or off applies only to this printer.</string>
+    <string name="settings_mute_printer">Mute this printer</string>
+    <string name="settings_event_pause_resume">Pause / resume</string>
+    <string name="settings_event_errors_failures">Errors and failures</string>
+    <string name="settings_event_progress">Progress</string>
+    <string name="settings_event_camera_image">Camera image</string>
+    <string name="settings_event_low_spool">Low spool</string>
+    <string name="settings_progress_step_hint">Progress step %% (blank = global %1$d)</string>
+    <string name="settings_progress_step_error">Use a step from 5 to 50, or leave blank.</string>
+    <string name="settings_low_spool_threshold_percent_global">Low-spool threshold: %1$d%% (global).</string>
+    <string name="settings_low_spool_off_global">Low-spool notifications are off until a global threshold is set.</string>
+    <string name="settings_use_global">Use global</string>
+    <string name="settings_global_on">Global on</string>
+    <string name="settings_global_off">Global off</string>
+    <string name="settings_inherit">Inherit</string>
+
+    <!-- Automatic backup controls. -->
+    <string name="settings_automatic_backups">Automatic backups</string>
+    <string name="settings_automatic_backups_summary">Save plain JSON to a folder on this device. Android may delay scheduled backups.</string>
+    <string name="settings_choose_local_folder">Choose local folder</string>
+    <string name="settings_change_backup_folder">Change backup folder</string>
+    <string name="settings_repeat_every">Repeat every</string>
+    <string name="settings_backup_interval_option">%1$d %2$s</string>
+    <string name="settings_backups_to_keep">Backups to keep in this folder</string>
+    <string name="settings_include_saved_keys">Include saved keys</string>
+    <string name="settings_saved_keys_included">Saved keys are included as readable text.</string>
+    <string name="settings_saved_keys_not_included">Saved keys are not included.</string>
+    <string name="settings_next_backup_approx">Next backup (approx.)</string>
+    <string name="settings_last_backup_saved">Last backup saved</string>
+    <string name="settings_last_failure">Last failure</string>
+    <string name="settings_backup_time">%1$s: %2$s</string>
+    <string name="settings_include_saved_keys_title">Include saved keys?</string>
+    <string name="settings_include_saved_keys_body">Anyone who can read these backup files can read your printer API keys and access codes. Only use a folder you trust.</string>
+    <string name="settings_include_keys">Include keys</string>
+
+    <!-- Add printer screen. -->
+    <string name="addprinter_title">Add printer</string>
+    <string name="addprinter_choose_driver">Choose how Zhop should talk to the printer.</string>
+    <string name="addprinter_driver_klipper_moonraker">Klipper / Moonraker</string>
+    <string name="addprinter_driver_bambuddy">Bambu via Bambuddy</string>
+    <string name="addprinter_driver_bambu_lan">Bambu Lab (LAN)</string>
+    <string name="addprinter_bambu_lan_help">Normal LAN-only pairing: enter the printer IP, serial number and the access code shown on the printer. Live status, notifications, controls, AMS, the SD-card library and the A1/P1 camera work directly. Some firmware versions require LAN Only mode plus Developer Mode for controls; X1 cameras and print history need Bambuddy.</string>
+    <string name="addprinter_name_optional">Printer name (optional)</string>
+    <string name="addprinter_serial_number">Printer serial number</string>
+    <string name="addprinter_serial_placeholder">0309...</string>
+    <string name="addprinter_lan_access_code">LAN access code</string>
+    <string name="addprinter_api_key_optional">API key (optional)</string>
+    <string name="addprinter_testing">Testing…</string>
+    <string name="addprinter_test_connection">Test connection</string>
+    <string name="addprinter_connected">Connected</string>
+    <string name="addprinter_connection_problem">Connection problem</string>
+    <string name="addprinter_unknown_printer">Unknown printer</string>
+    <string name="addprinter_printers_found">Printers found</string>
+    <string name="addprinter_save_printer">Save printer</string>
+    <string name="addprinter_footer">Zhop only talks to devices on your local network. No cloud account or telemetry.</string>
+
+    <!-- Fleet screen. -->
+    <string name="fleet_status_summary">%1$d printing · %2$d idle · %3$d offline</string>
+    <string name="fleet_add_printer">Add printer</string>
+    <string name="fleet_all_groups">All groups</string>
+    <string name="fleet_filter_all">All</string>
+    <string name="fleet_filter_printing">Printing</string>
+    <string name="fleet_filter_idle">Idle</string>
+    <string name="fleet_filter_offline">Offline</string>
+    <string name="fleet_filter_label_count">%1$s %2$d</string>
+    <string name="fleet_no_printers_title">No printers yet</string>
+    <string name="fleet_no_printers_body">Add a Klipper printer through Moonraker, or import Bambu printers from Bambuddy.</string>
+    <string name="fleet_load_demo_fleet">Load demo fleet</string>
+    <string name="fleet_no_printers_group">No printers in this group</string>
+    <string name="fleet_no_printers_printing">No printers printing</string>
+    <string name="fleet_no_printers_idle">No printers idle</string>
+    <string name="fleet_no_offline_printers">No offline printers</string>
+    <string name="fleet_empty_filter_body">Choose another group or filter, or add a printer.</string>
+
+    <!-- Webcam viewer. -->
+    <string name="webcam_none">No cameras configured</string>
+    <string name="webcam_camera_description">%1$s camera</string>
+    <string name="webcam_page_indicator">%1$d / %2$d</string>
+    <string name="webcam_close">Close camera</string>
+
+    <!-- Shared UI components. -->
+    <string name="components_state_auth">Auth</string>
+    <string name="components_state_connecting">Connecting</string>
+    <string name="components_state_offline">Offline</string>
+    <string name="components_state_printing">Printing</string>
+    <string name="components_state_paused">Paused</string>
+    <string name="components_state_preparing">Preparing</string>
+    <string name="components_state_failed">Failed</string>
+    <string name="components_state_finished">Finished</string>
+    <string name="components_state_idle">Idle</string>
+    <string name="components_connecting">Connecting…</string>
+    <string name="components_waiting_for_printer">Waiting for printer</string>
+    <string name="components_ready">Ready</string>
+    <string name="components_printer_camera_description">%1$s camera</string>
+    <string name="components_no_camera">No camera</string>
+    <string name="components_loading_camera">Loading camera</string>
+    <string name="components_camera_unavailable">Camera unavailable</string>
+    <string name="components_camera">Camera</string>
+    <string name="components_live_badge">LIVE</string>
+    <string name="components_driver_klipper_moonraker">Klipper / Moonraker</string>
+    <string name="components_driver_klipper_subtitle">Klipper · Moonraker</string>
+    <string name="components_driver_bambuddy">Bambu / Bambuddy</string>
+    <string name="components_driver_bambuddy_subtitle">Bambu Lab · Bambuddy</string>
+    <string name="components_driver_bambu_lan">Bambu Lab (LAN)</string>
+    <string name="components_driver_bambu_lan_subtitle">Bambu Lab · LAN</string>
+    <string name="components_driver_moonraker_url">Moonraker URL</string>
+    <string name="components_driver_bambuddy_url">Bambuddy URL</string>
+    <string name="components_driver_printer_address">Printer address</string>
+    <string name="components_driver_api_key_optional">API key (optional)</string>
+    <string name="components_driver_bambuddy_api_key_optional">Bambuddy API key (optional)</string>
+    <string name="components_driver_lan_access_code">LAN access code</string>
+
+    <!-- Local network access gate. -->
+    <string name="lan_allow_title">Allow local network access</string>
+    <string name="lan_allow_body">Zhop needs local network access to pair with printers, show their status and send commands.</string>
+    <string name="lan_settings_guidance">Open App settings, choose Permissions, then allow Local network.</string>
+    <string name="lan_retry_guidance">Local network access is off. Allow it to reconnect to your printers.</string>
+    <string name="lan_open_settings">Open App settings</string>
+    <string name="lan_allow_access">Allow access</string>
+</resources>

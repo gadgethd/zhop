@@ -22,8 +22,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-enum class FleetFilter(val label: String) {
-    ALL("All"), PRINTING("Printing"), IDLE("Idle"), OFFLINE("Offline");
+enum class FleetFilter {
+    ALL, PRINTING, IDLE, OFFLINE;
 
     fun matches(snapshot: PrinterSnapshot): Boolean = when (this) {
         ALL -> true
