@@ -1,8 +1,8 @@
 # Zhop release audit — v0.4.0 (2026-12-09)
 
 **Scope:** v0.4.0 release candidate; 2026-12-09.
-**Verdict:** **CONDITIONAL PASS for internal/debug use. NOT release-ready.**
-The app builds cleanly, passes its JVM and instrumentation suites, has no cloud/telemetry dependency and now ships a minified release build. Release signing and publish approval still block a public release.
+**Verdict:** **CONDITIONAL PASS — v0.4.0 is published as a signed release.**
+The app builds cleanly, passes its JVM and instrumentation suites, has no cloud/telemetry dependency and ships a minified, release-signed APK. Two verification gaps remain: fleet-print execution and a physical-device spot check.
 
 ## v0.4.0 evidence
 
@@ -12,7 +12,7 @@ The app builds cleanly, passes its JVM and instrumentation suites, has no cloud/
 | JVM unit tests | **308 passed, 0 failed** |
 | Instrumentation tests | **5 passed, 0 failed** on phone (1080×2400) and tablet (2560×1600) emulator configurations |
 | Android lint | **0 errors**, 24 warnings (22 `PluralsCandidate`, 1 typography ellipsis, 1 pre-existing `ObsoleteSdkInt`) |
-| Release APK | **4.4 MB** unsigned, R8 + resource shrinking; `versionCode 6`, `versionName 0.4.0`, minSdk 26, targetSdk 37 |
+| Release APK | **4.4 MB**, signed with the project release key, R8 + resource shrinking; `versionCode 6`, `versionName 0.4.0`, minSdk 26, targetSdk 37 |
 | Debug APK | **28 MB** |
 | Install and smoke test | **PASS** — release APK installed on API 34; fleet empty state, Settings and Add printer exercised with no R8 class/method errors |
 | Tablet/large-screen pass | **PASS** — fleet, printer detail and Settings render without clipping or overlap at 2560×1600 / 320 dpi |
@@ -52,15 +52,14 @@ The release-candidate UI pass fixed the duplicate G-code console, dead refresh a
 
 ## Release blockers
 
-1. **Stable signing is not configured.** The tag workflow publishes a debug-signed preview unless `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` are present. Debug keys differ between CI runs and cannot support in-place updates.
+1. **Keystore custody.** v0.4.0 is signed with the project release key (`CN=Zhop, O=Ben, C=GB`). The keystore and passwords in `~/.secrets/zhop` need an offline backup; losing them prevents future in-place updates.
 2. **Fleet-print execution has not been exercised end-to-end.** The confirmation sheet is covered, but no real multi-printer print has been started from the app.
 3. **Physical-device matrix is still emulator-only.** The v0.4.0 pass used API 34 phone/tablet emulator configurations; an API 37 device and a real tablet/foldable remain unverified.
-4. **Publish approval is outstanding.** Ben must approve the public release explicitly.
 
 ## Rollback
 
-Revert to the previous debug APK or `git revert` the release commits. Profiles, groups and settings can be restored from the explicit JSON backup; no cloud state exists to roll back.
+Revert to the previous APK or `git revert` the release commits. Profiles, groups and settings can be restored from the explicit JSON backup; no cloud state exists to roll back.
 
 ## Recommendation
 
-Keep this as an internal debug build until the signing secrets are configured and Ben approves publication. The tablet and instrumentation gaps from the v0.3.2 audit are closed; the remaining blockers are signing, one supervised fleet-print test and a physical-device spot check.
+v0.4.0 is published and release-signed. Before calling the release fully verified, run one supervised fleet-print test and a spot check on a physical API 37 device, then update this audit.
