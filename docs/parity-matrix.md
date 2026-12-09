@@ -1,12 +1,12 @@
 # Zhop / Mobileraker parity matrix
 
-Status: **Phase 0 evidence, 2026-12-05; refreshed 2026-12-06.** Read-only probe results from a private lab; addresses and serials are intentionally omitted.
+Status: **Phase 0 evidence, 2026-12-05; refreshed 2026-12-09.** Read-only probe results from a private lab; addresses and serials are intentionally omitted.
 Reference: Mobileraker 2.9.15 README/changelog. This file is the source of truth for
 what is built, partial, missing, excluded, or a Bambuddy gap.
 
 ## Live baseline
 
-- Zhop `0.3.2-debug`; 308 unit tests, 0 failures; lint 0 errors.
+- Zhop `0.4.0`; 308 JVM tests + 5 instrumentation tests, 0 failures; lint 0 errors.
 - Android test device: Android 13 phone; no device identifiers retained.
 - Moonraker printer: Klipper/Voron with a Mainsail webcam.
 - Bambuddy: two Bambu Lab A1 mini printers on the lab LAN.
@@ -43,9 +43,9 @@ Legend: **Have** = shipped and verified; **Partial** = some path works; **Missin
 | Fleet | Groups / fleet print / reorder | Have — custom groups with filter chips, persisted reorder, print one file on several same-driver printers (Moonraker copies the file first) | — |
 | Control | Pause/resume/stop, progress, ETA, layers | Have | add ETA polish |
 | Control | Jog, home, heaters, fans | Have | multiple fans/pins |
-| Control | Macros discovery/groups/parameters/recent | Partial — discovery, parameters, run; groups/recent still default | Phase 1 follow-up |
+| Control | Macros discovery/groups/parameters/recent | Partial — discovery, parameters, run, recent/favourite ordering; custom groups still default | Phase 1 follow-up |
 | Control | Emergency stop | Have Moonraker; Bambu gap | gate |
-| Control | Temperature presets | Partial — PLA/PETG/ABS defaults; no custom storage | Phase 1 follow-up |
+| Control | Temperature presets | Have — built-in PLA/PETG/ABS plus persisted custom presets | — |
 | Control | Pins/LEDs | Partial — Bambu light + Moonraker output_pin/pwm_tool; no LED effects | Phase 1 follow-up |
 | Control | Flow/limits/Z-offset/tools | Partial/Missing | Phase 1/6 |
 | Files | Browse/start/preview PNG | Have | — |
@@ -54,16 +54,16 @@ Legend: **Have** = shipped and verified; **Partial** = some path works; **Missin
 | Files | G-code 2D viewer / timelapse | Have — Moonraker `.gcode` and Bambu/Moonraker `.gcode.3mf` layer viewer; timelapse | — |
 | Camera | MJPEG + snapshot | Have | — |
 | Camera | Multiple cameras | Partial — full-screen pager and Moonraker camera-list parsing; Bambu exposes one | Phase 3 follow-up |
-| Camera | Rotation/flip/fullscreen/temp overlay | Partial — rotation, independent flips and fullscreen done; temperature overlay missing | Phase 3 follow-up |
+| Camera | Rotation/flip/fullscreen/temp overlay | Have — rotation, independent flips, fullscreen and optional nozzle/bed overlay | — |
 | Camera | WebRTC | Missing | Phase 6 optional |
-| Monitoring | Background local notifications / M117 | Partial — configurable start/finish/pause/errors/progress alerts with 10/25/50% intervals and camera snapshots; per-printer settings and M117-specific tones still missing | Phase 4 follow-up |
+| Monitoring | Background local notifications / M117 | Partial — configurable start/finish/pause/errors/progress alerts, per-printer overrides and low-spool thresholds; M117-specific tones still missing | Phase 4 follow-up |
 | Monitoring | Remote/cloud push | Excluded | — |
 | Ops | Print history / print again | Have — history + confirmed print-again on Moonraker and Bambu | — |
 | Ops | Job queue | Have — read, cancel, start, pause, reorder | — |
 | Ops | Spoolman | Partial — status + spool list on both drivers, hidden when disabled | Phase 5B follow-up |
 | Ops | Power devices / smart plugs | Partial — read + on/off with confirmation; locked-while-printing respected | Phase 5B follow-up |
 | Ops | Update manager | Partial — Moonraker component versions and Bambu firmware status shown; no install/update action | Phase 5B follow-up |
-| Ops | Maintenance / system info | Partial — Bambu maintenance schedule with mark-done + Moonraker update panel; no Moonraker maintenance model | Phase 5B follow-up |
+| Ops | Maintenance / system info | Have — local Moonraker usage ledger with due rules and service history, plus Bambu maintenance with mark-done | — |
 | Advanced | Exclude object | Partial — list + exclude action on Moonraker | Phase 6 follow-up |
 | Advanced | Klipper config viewer | Have — read-only rendered config on Moonraker | — |
 | Advanced | Bed mesh | Partial — read-only heatmap on Moonraker, empty state; no profile editing | — |

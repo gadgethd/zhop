@@ -2,7 +2,7 @@
 
 A modern, LAN-only Android dashboard for a mixed 3D-printer fleet. One screen for Klipper machines through Moonraker and Bambu Lab printers either directly over LAN-only MQTT or through [Bambuddy](https://github.com/maziggy/bambuddy).
 
-**Status:** v0.3 development build. Built with Kotlin and Jetpack Compose (Material 3 Expressive), no cloud, no telemetry, no accounts.
+**Status:** v0.4 development build. Built with Kotlin and Jetpack Compose (Material 3 Expressive), no cloud, no telemetry, no accounts.
 
 ## Screenshots
 
@@ -153,13 +153,14 @@ See [`docs/architecture.md`](docs/architecture.md) for details. Domain vocabular
 - `INTERNET` is used only for private-network addresses. An OkHttp guard rejects public hosts (see `core/net/PrivateNetworkInterceptor.kt` and `core/net/LanHttp.kt`).
 - API keys are stored in `EncryptedSharedPreferences` backed by the Android Keystore.
 - No third-party SDKs, analytics, ads, or crash reporters.
-- Plain HTTP is supported for trusted LAN devices. HTTPS and user-installed CAs are on the roadmap.
+- Plain HTTP is supported for trusted LAN devices. HTTPS uses the Android system store and user-installed CAs, with hostname verification intact.
 
 ## Roadmap
 
 - v0.1 — fleet dashboard, two drivers, live cameras, PNG file previews, core controls, files, AMS view, themes.
-- v0.3 — renamed to Zhop (previous working name LayerFleet); ships the local Mobileraker-parity build: macros/presets/pins, full file manager, jobs/history/queue, local notifications, full-screen cameras, bed mesh, G-code viewer, timelapse, printer groups, fleet print, backup/restore. Release audit complete (conditional pass); signing, tablet pass and publish approval remain.
-- Later — tablet layout polish, localization, iOS, Wear OS.
+- v0.3 — renamed to Zhop (previous working name LayerFleet); ships the local Mobileraker-parity build: macros/presets/pins, full file manager, jobs/history/queue, local notifications, full-screen cameras, bed mesh, G-code viewer, timelapse, printer groups, fleet print, backup/restore.
+- v0.4 — print readiness, offline HMS explanations, scheduling, maintenance ledger, local timelapse and temperature overlay, per-printer notifications, automatic backups, HTTPS/user CAs, custom presets, R8 release builds, string extraction and instrumentation tests. Tablet pass complete; signing and publish approval remain.
+- Later — tablet layout polish (two-pane settings and wider card grids), localization, iOS, Wear OS.
 
 ## Licence
 
