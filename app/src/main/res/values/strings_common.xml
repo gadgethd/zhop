@@ -18,21 +18,7 @@
     <string name="common_retry">Retry</string>
     <string name="common_back">Back</string>
     <string name="common_done">Done</string>
-    <string name="common_add">Add</string>
-    <string name="common_apply">Apply</string>
-    <string name="common_reset">Reset</string>
-    <string name="common_enable">Enable</string>
-    <string name="common_disable">Disable</string>
-    <string name="common_yes">Yes</string>
-    <string name="common_no">No</string>
-    <string name="common_search">Search</string>
-    <string name="common_loading">Loading…</string>
-    <string name="common_error">Error</string>
     <string name="common_unknown">Unknown</string>
-    <string name="common_none">None</string>
-    <string name="common_open">Open</string>
-    <string name="common_copy">Copy</string>
-    <string name="common_share">Share</string>
     <string name="common_download">Download</string>
     <string name="common_upload">Upload</string>
     <string name="common_start">Start</string>
@@ -40,15 +26,4 @@
     <string name="common_pause">Pause</string>
     <string name="common_resume">Resume</string>
     <string name="common_settings">Settings</string>
-    <string name="common_print">Print</string>
-    <string name="common_preview">Preview</string>
-    <string name="common_select_all">Select all</string>
-    <string name="common_deselect_all">Deselect all</string>
-    <string name="common_clear">Clear</string>
-    <string name="common_continue">Continue</string>
-    <string name="common_confirm">Confirm</string>
-    <string name="common_dismiss">Dismiss</string>
-    <string name="common_skip">Skip</string>
-    <string name="common_never">Never</string>
-    <string name="common_always">Always</string>
 </resources>
