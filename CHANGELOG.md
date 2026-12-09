@@ -2,6 +2,43 @@
 
 All notable changes to Zhop.
 
+## [0.4.0] - 2026-12-09
+
+### Added
+
+- **Print readiness** — bounded G-code/3MF metadata parsing with material, nozzle, bed and filament comparisons; warnings need acknowledgement and hard blocks cannot start.
+- **Offline HMS explanations** — bundled catalog of known Bambu codes with a plain-English cause and suggested action, plus raw-code fallback.
+- **Scheduling** — one-shot approximate starts for Moonraker and Bambuddy, with edit/cancel and unconfirmed-state handling.
+- **Maintenance ledger** — local Moonraker usage tracking with due rules and service history.
+- **Local timelapse and temperature overlay** — opt-in on-device H.264 recordings with retention, and an optional nozzle/bed overlay on the live camera.
+- **Per-printer notifications and low-spool warnings** — global fallback with per-printer mute/event overrides, quiet hours, deduplicated AMS threshold alerts and a configurable threshold.
+- **Automatic local backups** — scheduled JSON exports to a user-selected SAF folder, with retention and API keys excluded by default.
+- **HTTPS and user-installed CAs** — standard TLS validation against the Android system store and user CAs, with hostname verification intact.
+- **Custom temperature presets and macro ordering** — persisted presets plus recent/favourite macros.
+
+### Changed
+
+- Release builds now run R8 and resource shrinking; the unsigned release APK drops from 20 MB to 4.4 MB.
+- User-facing copy is extracted into 728 string resources plus plurals, ready for localization.
+- Added Compose instrumentation smoke tests for fleet, printer detail, add-printer, settings and activity recreation.
+
+## [0.3.2] - 2026-12-06
+
+### Fixed
+
+- Camera preview no longer disappears during transient snapshot gaps (#17).
+- Full-codebase review remediation across file actions, groups, monitoring and Bambuddy webcams (#14).
+
+### Added
+
+- Expanded regression coverage across core flows (#15).
+
+## [0.3.1] - 2026-12-06
+
+### Fixed
+
+- Active-print widget state and random printer disconnects (#12).
+
 ## [0.3.0] - 2026-12-06
 
 ### Changed
