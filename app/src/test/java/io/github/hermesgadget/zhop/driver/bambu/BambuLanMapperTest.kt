@@ -1,5 +1,6 @@
 package io.github.hermesgadget.zhop.driver.bambu
 
+import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterState
@@ -99,5 +100,10 @@ class BambuLanMapperTest {
     fun amsColorsAreConvertedFromRgbaToArgb() {
         val snapshot = BambuLanMapper.map(profile, running)
         assertEquals(0xFF0086D6L, snapshot.ams.single().trays.single().colorArgb)
+    }
+
+    @Test
+    fun capabilitiesIncludeMotorsOff() {
+        assertTrue(Capability.MOTORS_OFF in BambuLanMapper.capabilities)
     }
 }

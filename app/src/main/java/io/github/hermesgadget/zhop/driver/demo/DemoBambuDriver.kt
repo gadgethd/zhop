@@ -273,6 +273,7 @@ private class DemoSession(
             Capability.EXTRUDE,
             Capability.FANS,
             Capability.HOME,
+            Capability.MOTORS_OFF,
             Capability.MACROS,
             Capability.CONSOLE,
             Capability.EMERGENCY_STOP,

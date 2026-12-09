@@ -52,6 +52,9 @@ class AppNavigationTest {
         compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }
         compose.onNodeWithText("Overview").assertIsDisplayed()
         compose.onNodeWithText("Controls").assertIsDisplayed()
+        compose.onNodeWithText("Controls").performClick()
+        compose.waitUntil(10_000) { nodesWithText("Motors off").isNotEmpty() }
+        compose.onNodeWithText("Motors off").assertExists()
     }
 
     @Test

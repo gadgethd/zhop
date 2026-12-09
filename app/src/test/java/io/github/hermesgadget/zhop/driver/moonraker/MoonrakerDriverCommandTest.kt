@@ -70,4 +70,11 @@ class MoonrakerDriverCommandTest {
         driver.execute(profile(), null, PrinterCommand.EmergencyStop)
         assertEquals("/printer/emergency_stop", server.takeRequest().path)
     }
+
+    @Test
+    fun motorsOffSendsM84() = runTest {
+        enqueueOk()
+        driver.execute(profile(), null, PrinterCommand.MotorsOff)
+        assertEquals("/printer/gcode/script?script=M84", server.takeRequest().path)
+    }
 }

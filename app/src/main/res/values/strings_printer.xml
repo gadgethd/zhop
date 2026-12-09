@@ -420,6 +420,9 @@
     <string name="printer_turn_on">Turn on</string>
     <string name="printer_turn_off">Turn off</string>
     <string name="printer_quick_actions">Quick actions</string>
+    <string name="printer_cmd_motors_off">Motors off</string>
+    <string name="printer_motors_off_title">Turn off motors?</string>
+    <string name="printer_motors_off_body">The gantry may drop when the steppers are disabled.</string>
     <string name="printer_estop_button">E-stop</string>
     <string name="printer_presets">Presets</string>
     <string name="printer_manage">Manage</string>

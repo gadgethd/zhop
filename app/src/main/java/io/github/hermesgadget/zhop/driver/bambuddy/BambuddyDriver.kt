@@ -175,6 +175,7 @@ class BambuddyDriver(
                 is PrinterCommand.RunMacro,
                 is PrinterCommand.RunGcode,
                 PrinterCommand.EmergencyStop,
+                PrinterCommand.MotorsOff,
                 -> return CommandResult.Failure("Not supported by Bambuddy", FailureKind.UNSUPPORTED)
             }
             CommandResult.Success()

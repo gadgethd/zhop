@@ -43,6 +43,7 @@ Legend: **Have** = shipped and verified; **Partial** = some path works; **Missin
 | Fleet | Groups / fleet print / reorder | Have — custom groups with filter chips, persisted reorder, print one file on several same-driver printers (Moonraker copies the file first) | — |
 | Control | Pause/resume/stop, progress, ETA, layers | Have | add ETA polish |
 | Control | Jog, home, heaters, fans | Have | multiple fans/pins |
+| Control | Motors off | Have Moonraker and Bambu LAN; Bambuddy gap | — |
 | Control | Macros discovery/groups/parameters/recent | Partial — discovery, parameters, run, recent/favourite ordering; custom groups still default | Phase 1 follow-up |
 | Control | Emergency stop | Have Moonraker; Bambu gap | gate |
 | Control | Temperature presets | Have — built-in PLA/PETG/ABS plus persisted custom presets | — |

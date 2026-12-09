@@ -9,6 +9,7 @@ fun PrinterCommand.consoleLabel(resources: Resources): String = when (this) {
     PrinterCommand.Resume -> resources.getString(R.string.common_resume)
     PrinterCommand.Cancel -> resources.getString(R.string.common_cancel)
     PrinterCommand.Home -> resources.getString(R.string.printer_cmd_home)
+    PrinterCommand.MotorsOff -> resources.getString(R.string.printer_cmd_motors_off)
     PrinterCommand.EmergencyStop -> resources.getString(R.string.printer_cmd_emergency_stop)
     is PrinterCommand.SetNozzleTarget -> resources.getString(R.string.printer_cmd_set_nozzle, celsius)
     is PrinterCommand.SetBedTarget -> resources.getString(R.string.printer_cmd_set_bed, celsius)

@@ -24,7 +24,7 @@ More captures in [`docs/screenshots/`](docs/screenshots/README.md). The screensh
 - **Fleet view** — every printer at a glance: live state, progress, ETA, temperatures, camera, HMS alerts; add printers from the top bar and choose compact cards for machines without a camera.
 - **Mixed drivers** — Moonraker over WebSocket for Klipper; direct Bambu Lab LAN MQTT or Bambuddy REST for Bambu Lab.
 - **Pre-print readiness** — local G-code/3MF metadata check with material/nozzle/bed and filament comparisons; warnings require acknowledgement and hard blocks cannot start.
-- **Printer detail** — live MJPEG camera with snapshot fallback, job status, temperature and fan controls, macros, temperature presets, pause/resume/cancel, movement, files, AMS trays, G-code console.
+- **Printer detail** — live MJPEG camera with snapshot fallback, job status, temperature and fan controls, macros, temperature presets, pause/resume/cancel, movement, motors off, files, AMS trays, G-code console.
 - **File management** — folder browsing and creation, rename, single/batch move, batch delete, PNG thumbnails and previews, plus upload, download, delete and a printed-file indicator. Bambuddy multi-plate previews are supported.
 - **Timelapse** — lists Moonraker timelapse files and Bambuddy archive videos, then opens them in the device player.
 - **Bed mesh** — smoothed read-only heatmap on the Controls tab for Moonraker printers, with a zero marker, min/max values and probe-grid details.
