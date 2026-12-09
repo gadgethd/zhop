@@ -2,6 +2,7 @@ package io.github.hermesgadget.zhop
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -39,6 +40,9 @@ class AppNavigationTest {
     private fun nodesWithText(text: String) =
         compose.onAllNodesWithText(text).fetchSemanticsNodes()
 
+    private fun cameraNodes() =
+        compose.onAllNodesWithContentDescription("Workshop A1 mini camera").fetchSemanticsNodes()
+
     @Test
     fun demoFleetLoadsAndShowsPrinter() {
         ensureDemoFleet()
@@ -55,6 +59,22 @@ class AppNavigationTest {
         compose.onNodeWithText("Controls").performClick()
         compose.waitUntil(10_000) { nodesWithText("Motors off").isNotEmpty() }
         compose.onNodeWithText("Motors off").assertExists()
+    }
+
+    @Test
+    fun cameraStaysVisibleAcrossTabs() {
+        ensureDemoFleet()
+        compose.onAllNodesWithText("Workshop A1 mini").onFirst().performClick()
+        compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }
+        compose.waitUntil(10_000) { cameraNodes().isNotEmpty() }
+
+        compose.onNodeWithText("Controls").performClick()
+        compose.waitUntil(10_000) { cameraNodes().isNotEmpty() }
+
+        compose.onNodeWithText("Files").performClick()
+        compose.waitUntil(10_000) { cameraNodes().isNotEmpty() }
+
+        compose.onAllNodesWithContentDescription("Workshop A1 mini camera").onFirst().assertExists()
     }
 
     @Test
