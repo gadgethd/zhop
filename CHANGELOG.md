@@ -19,7 +19,7 @@ All notable changes to Zhop.
 ### Changed
 
 - Release builds now run R8 and resource shrinking; the unsigned release APK drops from 20 MB to 4.4 MB.
-- User-facing copy is extracted into 728 string resources plus plurals, ready for localization.
+- User-facing copy is extracted into 703 string resources plus plurals, ready for localization.
 - Added Compose instrumentation smoke tests for fleet, printer detail, add-printer, settings and activity recreation.
 
 ## [0.3.2] - 2026-12-06
