@@ -71,11 +71,13 @@ fun SettingsScreen(
     var newGroupName by remember { mutableStateOf("") }
     var editingGroup by remember { mutableStateOf<io.github.hermesgadget.zhop.core.model.PrinterGroup?>(null) }
     val context = LocalContext.current
+    val notificationPermissionRequired = stringResource(R.string.settings_notification_permission_required)
+    val backupWriteFailed = stringResource(R.string.settings_backup_write_failed)
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             viewModel.setMonitoringEnabled(true)
         } else {
-            viewModel.reportMessage(context.getString(R.string.settings_notification_permission_required))
+            viewModel.reportMessage(notificationPermissionRequired)
         }
     }
     val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
@@ -92,7 +94,7 @@ fun SettingsScreen(
             val written = runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
             }.isSuccess
-            if (!written) viewModel.reportMessage(context.getString(R.string.settings_backup_write_failed))
+            if (!written) viewModel.reportMessage(backupWriteFailed)
         }
     }
     val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->

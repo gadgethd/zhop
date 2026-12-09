@@ -167,6 +167,7 @@ private fun ConfigureScreen(
     onSave: suspend (String) -> Result<Unit>,
 ) {
     val context = LocalContext.current
+    val saveFailedMessage = stringResource(R.string.widget_configure_error_save_failed)
     var selectedId by rememberSaveable { mutableStateOf(initialId) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -180,7 +181,7 @@ private fun ConfigureScreen(
         scope.launch {
             onSave(id).onFailure {
                 saving = false
-                error = it.message ?: context.getString(R.string.widget_configure_error_save_failed)
+                error = it.message ?: saveFailedMessage
             }
         }
     }
