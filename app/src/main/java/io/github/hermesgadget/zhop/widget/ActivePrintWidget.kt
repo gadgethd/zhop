@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -19,6 +20,7 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.Text
+import io.github.hermesgadget.zhop.R
 
 /**
  * Dedicated active-print widget. It follows whichever printer is currently
@@ -32,7 +34,11 @@ class ActivePrintWidget : GlanceAppWidget() {
             val active = state.activePrinters
             when {
                 active.size > 1 -> ActivePrintList(active, state)
-                active.size == 1 -> SinglePrinterContent(active.first(), state, headerLabel = "ACTIVE")
+                active.size == 1 -> SinglePrinterContent(
+                    active.first(),
+                    state,
+                    headerLabel = context.getString(R.string.widget_label_active),
+                )
                 else -> QuietActiveWidget(state)
             }
         }
@@ -45,19 +51,24 @@ class ActivePrintWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun ActivePrintList(printers: List<WidgetPrinter>, state: WidgetPresentation) {
+    val context = LocalContext.current
     val size = LocalSize.current
     if (size.height < 100.dp || size.width < 160.dp) {
-        SinglePrinterContent(printers.first(), state, headerLabel = "ACTIVE")
+        SinglePrinterContent(
+            printers.first(),
+            state,
+            headerLabel = context.getString(R.string.widget_label_active),
+        )
         return
     }
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("ZHOP", style = brandStyle())
+                Text(context.getString(R.string.widget_brand), style = brandStyle())
                 Spacer(GlanceModifier.width(7.dp))
-                Text("ACTIVE", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_label_active), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
-                Text("${printers.size} JOBS", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_jobs_count, printers.size), style = sectionLabelStyle(), maxLines = 1)
             }
             Spacer(GlanceModifier.height(9.dp))
             Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
@@ -66,21 +77,22 @@ private fun ActivePrintList(printers: List<WidgetPrinter>, state: WidgetPresenta
                     Spacer(GlanceModifier.height(7.dp))
                 }
             }
-            FooterRow(left = "Open Zhop", updated = state.printers.singleOrNull()?.lastSeenAt)
+            FooterRow(left = context.getString(R.string.widget_open_zhop), updated = state.printers.singleOrNull()?.lastSeenAt)
         }
     }
 }
 
 @Composable
 private fun QuietActiveTiny(state: WidgetPresentation) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("ZHOP", style = brandStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_brand), style = brandStyle(), maxLines = 1)
                 Spacer(GlanceModifier.width(5.dp))
-                Text("ACTIVE", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_label_active), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
-                Text(printerCountLabel(state.printers.size), style = metaStyle(), maxLines = 1)
+                Text(printerCountLabel(context, state.printers.size), style = metaStyle(), maxLines = 1)
             }
             Spacer(GlanceModifier.height(2.dp))
             Text(
@@ -94,6 +106,7 @@ private fun QuietActiveTiny(state: WidgetPresentation) {
 
 @Composable
 private fun QuietActiveWidget(state: WidgetPresentation) {
+    val context = LocalContext.current
     val size = LocalSize.current
     if (size.height < 100.dp || size.width < 160.dp) {
         QuietActiveTiny(state)
@@ -102,11 +115,11 @@ private fun QuietActiveWidget(state: WidgetPresentation) {
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("ZHOP", style = brandStyle())
+                Text(context.getString(R.string.widget_brand), style = brandStyle())
                 Spacer(GlanceModifier.width(7.dp))
-                Text("ACTIVE", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_label_active), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
-                Text(printerCountLabel(state.printers.size), style = metaStyle(), maxLines = 1)
+                Text(printerCountLabel(context, state.printers.size), style = metaStyle(), maxLines = 1)
             }
             Spacer(GlanceModifier.height(if (size.height < 105.dp) 5.dp else 9.dp))
             Text(
@@ -128,7 +141,7 @@ private fun QuietActiveWidget(state: WidgetPresentation) {
                 }
             }
             Spacer(GlanceModifier.defaultWeight())
-            FooterRow(left = "Open Zhop", updated = state.printers.singleOrNull()?.lastSeenAt)
+            FooterRow(left = context.getString(R.string.widget_open_zhop), updated = state.printers.singleOrNull()?.lastSeenAt)
         }
     }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared UI words used across more than one feature area. -->
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <string name="common_refresh">Refresh</string>
+    <string name="common_remove">Remove</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_move">Move</string>
+    <string name="common_rename">Rename</string>
+    <string name="common_name">Name</string>
+    <string name="common_off">Off</string>
+    <string name="common_on">On</string>
+    <string name="common_set">Set</string>
+    <string name="common_ok">OK</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_back">Back</string>
+    <string name="common_done">Done</string>
+    <string name="common_unknown">Unknown</string>
+    <string name="common_download">Download</string>
+    <string name="common_upload">Upload</string>
+    <string name="common_start">Start</string>
+    <string name="common_stop">Stop</string>
+    <string name="common_pause">Pause</string>
+    <string name="common_resume">Resume</string>
+    <string name="common_settings">Settings</string>
+</resources>

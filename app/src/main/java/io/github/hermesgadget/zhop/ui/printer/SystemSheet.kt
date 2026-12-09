@@ -17,7 +17,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.MaintenanceItem
 import io.github.hermesgadget.zhop.core.model.UpdateInfo
 
@@ -40,13 +42,13 @@ fun SystemSheet(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("System", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.printer_system_title), style = MaterialTheme.typography.headlineSmall)
             if (loading) {
                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
             }
-            Text("Updates", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.printer_updates_title), style = MaterialTheme.typography.titleMedium)
             if (updates.isEmpty() && !loading) {
-                Text("No update information", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.printer_updates_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             updates.forEach { update ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -59,24 +61,24 @@ fun SystemSheet(
                         )
                     }
                     Text(
-                        if (update.updateAvailable) "Update" else "Current",
+                        if (update.updateAvailable) stringResource(R.string.printer_update_available) else stringResource(R.string.printer_update_current),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (update.updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            Text("Maintenance", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.printer_maintenance_title), style = MaterialTheme.typography.titleMedium)
             if (maintenance.isEmpty() && !loading) {
-                Text("No maintenance schedule reported", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.printer_maintenance_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             maintenance.forEach { item ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(item.name, style = MaterialTheme.typography.bodyMedium)
                         val label = when {
-                            item.due -> "Due"
-                            item.warning -> "Soon"
-                            else -> "OK"
+                            item.due -> stringResource(R.string.printer_maintenance_due)
+                            item.warning -> stringResource(R.string.printer_maintenance_soon)
+                            else -> stringResource(R.string.common_ok)
                         }
                         Text(
                             label,
@@ -92,13 +94,13 @@ fun SystemSheet(
                         Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (canPerformMaintenance) {
-                        TextButton(onClick = { onPerformMaintenance(item) }) { Text("Mark done") }
+                        TextButton(onClick = { onPerformMaintenance(item) }) { Text(stringResource(R.string.printer_maintenance_mark_done)) }
                     }
                 }
             }
             localMaintenance?.invoke()
             if (canShowConfig) {
-                TextButton(onClick = onShowConfig) { Text("View Klipper config") }
+                TextButton(onClick = onShowConfig) { Text(stringResource(R.string.printer_view_klipper_config)) }
             }
             Text("", modifier = Modifier.padding(12.dp))
         }

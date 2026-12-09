@@ -43,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.core.model.PrinterFolder
 import io.github.hermesgadget.zhop.ui.components.EmptyState
@@ -111,7 +113,7 @@ internal fun FilesBrowser(
         if (folderTrail.isNotEmpty()) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = onUp) { Text("Up") }
+                    TextButton(onClick = onUp) { Text(stringResource(R.string.printer_up)) }
                     Text(
                         folderTrail.joinToString(" / ") { it.name },
                         style = MaterialTheme.typography.labelMedium,
@@ -142,7 +144,7 @@ internal fun FilesBrowser(
         when {
             loading -> items(4) { FileRowSkeleton() }
             files.isEmpty() -> item {
-                EmptyState("No files found", "Upload a sliced file to this printer, then refresh.")
+                EmptyState(stringResource(R.string.printer_no_files_title), stringResource(R.string.printer_no_files_body))
             }
             else -> {
                 items(files, key = { it.id }) { file ->
@@ -184,23 +186,23 @@ private fun FilesToolbar(
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         if (selectionMode) {
-            Text("$selectedCount selected", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.printer_selected_count, selectedCount), style = MaterialTheme.typography.titleMedium)
             Row {
-                TextButton(enabled = selectedCount > 0, onClick = onBatchMove) { Text("Move") }
+                TextButton(enabled = selectedCount > 0, onClick = onBatchMove) { Text(stringResource(R.string.common_move)) }
                 TextButton(enabled = selectedCount > 0, onClick = onBatchDelete) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
-                TextButton(onClick = onCancelSelection) { Text("Cancel") }
+                TextButton(onClick = onCancelSelection) { Text(stringResource(R.string.common_cancel)) }
             }
         } else {
-            Text("Print files", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.printer_files_title), style = MaterialTheme.typography.titleMedium)
             Row {
                 IconButton(onClick = onNewFolder, enabled = canCreate) {
-                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = "New folder")
+                    Icon(Icons.Outlined.CreateNewFolder, contentDescription = stringResource(R.string.printer_new_folder))
                 }
-                TextButton(onClick = onRefresh) { Text("Refresh") }
-                TextButton(onClick = onUpload, enabled = canUpload) { Text("Upload") }
-                if (hasFiles) TextButton(onClick = onSelect) { Text("Select") }
+                TextButton(onClick = onRefresh) { Text(stringResource(R.string.common_refresh)) }
+                TextButton(onClick = onUpload, enabled = canUpload) { Text(stringResource(R.string.common_upload)) }
+                if (hasFiles) TextButton(onClick = onSelect) { Text(stringResource(R.string.printer_select)) }
             }
         }
     }
@@ -236,14 +238,14 @@ private fun FileCard(
                 url = file.thumbnailUrl,
                 modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)),
                 maxWidth = 256,
-                contentDescription = "${file.name} preview",
+                contentDescription = stringResource(R.string.printer_preview_description, file.name),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     listOfNotNull(
                         file.sizeBytes?.let { formatBytes(it) },
                         file.printTimeSeconds?.let { formatDuration(it) },
-                        file.filamentGrams?.let { "%.1f g".format(it) },
+                        file.filamentGrams?.let { stringResource(R.string.printer_filament_grams_short, it) },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -256,7 +258,7 @@ private fun FileCard(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(14.dp),
                         )
-                        Text("Printed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.printer_printed), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -264,7 +266,7 @@ private fun FileCard(
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Outlined.MoreVert, contentDescription = "File actions")
+                            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.printer_file_actions))
                         }
                         if (menuOpen) {
                             FileMenu(
@@ -282,7 +284,7 @@ private fun FileCard(
                     Button(onClick = onStart) {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text("Start")
+                        Text(stringResource(R.string.common_start))
                     }
                 }
             }
@@ -303,14 +305,14 @@ private fun FileMenu(
 ) {
     DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
         if (canPreviewGcode) {
-            DropdownMenuItem(text = { Text("G-code view") }, onClick = { onDismiss(); onGcode() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.printer_gcode_view)) }, onClick = { onDismiss(); onGcode() })
         }
-        DropdownMenuItem(text = { Text("Print on several printers") }, onClick = { onDismiss(); onFleetPrint() })
-        DropdownMenuItem(text = { Text("Move") }, onClick = { onDismiss(); onMove() })
-        DropdownMenuItem(text = { Text("Rename") }, onClick = { onDismiss(); onRename() })
-        DropdownMenuItem(text = { Text("Download") }, onClick = { onDismiss(); onDownload() })
+        DropdownMenuItem(text = { Text(stringResource(R.string.printer_fleet_title)) }, onClick = { onDismiss(); onFleetPrint() })
+        DropdownMenuItem(text = { Text(stringResource(R.string.common_move)) }, onClick = { onDismiss(); onMove() })
+        DropdownMenuItem(text = { Text(stringResource(R.string.common_rename)) }, onClick = { onDismiss(); onRename() })
+        DropdownMenuItem(text = { Text(stringResource(R.string.common_download)) }, onClick = { onDismiss(); onDownload() })
         DropdownMenuItem(
-            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+            text = { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) },
             onClick = { onDismiss(); onDelete() },
         )
     }

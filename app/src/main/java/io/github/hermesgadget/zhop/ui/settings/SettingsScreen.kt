@@ -39,14 +39,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.data.ThemeMode
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.ui.components.SectionCard
-import io.github.hermesgadget.zhop.ui.components.displayName
+import io.github.hermesgadget.zhop.ui.components.uiSpec
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,11 +71,13 @@ fun SettingsScreen(
     var newGroupName by remember { mutableStateOf("") }
     var editingGroup by remember { mutableStateOf<io.github.hermesgadget.zhop.core.model.PrinterGroup?>(null) }
     val context = LocalContext.current
+    val notificationPermissionRequired = stringResource(R.string.settings_notification_permission_required)
+    val backupWriteFailed = stringResource(R.string.settings_backup_write_failed)
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             viewModel.setMonitoringEnabled(true)
         } else {
-            viewModel.reportMessage("Notification permission is required for background monitoring.")
+            viewModel.reportMessage(notificationPermissionRequired)
         }
     }
     val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
@@ -90,7 +94,7 @@ fun SettingsScreen(
             val written = runCatching {
                 context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
             }.isSuccess
-            if (!written) viewModel.reportMessage("Could not write the backup file.")
+            if (!written) viewModel.reportMessage(backupWriteFailed)
         }
     }
     val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -111,10 +115,10 @@ fun SettingsScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
-                title = { Text("Settings") },
+                title = { Text(stringResource(R.string.common_settings)) },
             )
         },
     ) { padding ->
@@ -123,30 +127,40 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                SectionCard("Appearance") {
-                    Text("Theme", style = MaterialTheme.typography.labelLarge)
+                SectionCard(stringResource(R.string.settings_appearance)) {
+                    Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
                                 selected = settings.themeMode == mode,
                                 onClick = { viewModel.setThemeMode(mode) },
-                                label = { Text(mode.label) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (mode) {
+                                                ThemeMode.SYSTEM -> R.string.settings_theme_system
+                                                ThemeMode.LIGHT -> R.string.settings_theme_light
+                                                ThemeMode.DARK -> R.string.settings_theme_dark
+                                            },
+                                        ),
+                                    )
+                                },
                             )
                         }
                     }
                     if (Build.VERSION.SDK_INT >= 31) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text("Dynamic colour", style = MaterialTheme.typography.bodyLarge)
-                                Text("Use the Android wallpaper palette", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.settings_dynamic_colour), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.settings_dynamic_colour_summary), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             androidx.compose.material3.Switch(checked = settings.dynamicColor, onCheckedChange = viewModel::setDynamicColor)
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("AMOLED black", style = MaterialTheme.typography.bodyLarge)
-                            Text("Pure black surfaces in dark mode", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.settings_amoled), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_amoled_summary), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         androidx.compose.material3.Switch(checked = settings.amoled, onCheckedChange = viewModel::setAmoled)
                     }
@@ -154,12 +168,12 @@ fun SettingsScreen(
             }
 
             item {
-                SectionCard("Monitoring") {
+                SectionCard(stringResource(R.string.settings_monitoring)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Background monitoring", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_background_monitoring), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Local-only alerts for the events you choose below. No cloud relay.",
+                                stringResource(R.string.settings_background_monitoring_summary),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -184,46 +198,46 @@ fun SettingsScreen(
                             },
                         )
                     }
-                    Text("Notify me about", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.settings_notify_me_about), style = MaterialTheme.typography.labelLarge)
                     NotificationToggle(
-                        title = "Print started",
-                        subtitle = "A new job begins printing.",
+                        title = stringResource(R.string.settings_print_started),
+                        subtitle = stringResource(R.string.settings_print_started_summary),
                         checked = settings.notifyPrintStarted,
                         onCheckedChange = viewModel::setNotifyPrintStarted,
                     )
                     NotificationToggle(
-                        title = "Print finished",
-                        subtitle = "The job completes successfully.",
+                        title = stringResource(R.string.settings_print_finished),
+                        subtitle = stringResource(R.string.settings_print_finished_summary),
                         checked = settings.notifyPrintFinished,
                         onCheckedChange = viewModel::setNotifyPrintFinished,
                     )
                     NotificationToggle(
-                        title = "Pause and resume",
-                        subtitle = "The printer pauses or continues a job.",
+                        title = stringResource(R.string.settings_pause_and_resume),
+                        subtitle = stringResource(R.string.settings_pause_and_resume_summary),
                         checked = settings.notifyPrintPaused,
                         onCheckedChange = viewModel::setNotifyPrintPaused,
                     )
                     NotificationToggle(
-                        title = "Errors and warnings",
-                        subtitle = "Failures and messages reported by the printer.",
+                        title = stringResource(R.string.settings_errors_and_warnings),
+                        subtitle = stringResource(R.string.settings_errors_and_warnings_summary),
                         checked = settings.notifyErrors,
                         onCheckedChange = viewModel::setNotifyErrors,
                     )
                     NotificationToggle(
-                        title = "Status messages",
-                        subtitle = "M117 and short status text from the printer.",
+                        title = stringResource(R.string.settings_status_messages),
+                        subtitle = stringResource(R.string.settings_status_messages_summary),
                         checked = settings.notifyStatusMessages,
                         onCheckedChange = viewModel::setNotifyStatusMessages,
                     )
                     NotificationToggle(
-                        title = "Progress updates",
-                        subtitle = "Periodic snapshots while a job is printing.",
+                        title = stringResource(R.string.settings_progress_updates),
+                        subtitle = stringResource(R.string.settings_progress_updates_summary),
                         checked = settings.notifyProgress,
                         onCheckedChange = viewModel::setNotifyProgress,
                     )
                     if (settings.notifyProgress) {
                         Text(
-                            "Progress interval",
+                            stringResource(R.string.settings_progress_interval),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -232,21 +246,21 @@ fun SettingsScreen(
                                 FilterChip(
                                     selected = settings.progressNotifyStep == step,
                                     onClick = { viewModel.setProgressNotifyStep(step) },
-                                    label = { Text("$step%") },
+                                    label = { Text(stringResource(R.string.settings_percent, step)) },
                                 )
                             }
                         }
                     }
                     NotificationToggle(
-                        title = "Camera snapshots",
-                        subtitle = "Attach the latest camera image when the printer provides one.",
+                        title = stringResource(R.string.settings_camera_snapshots),
+                        subtitle = stringResource(R.string.settings_camera_snapshots_summary),
                         checked = settings.notifyCameraImage,
                         onCheckedChange = viewModel::setNotifyCameraImage,
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Temperature overlay", style = MaterialTheme.typography.bodyLarge)
-                            Text("Show nozzle and bed temperatures on the live camera.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.settings_temperature_overlay), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_temperature_overlay_summary), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         androidx.compose.material3.Switch(
                             checked = settings.cameraTemperatureOverlayEnabled,
@@ -255,9 +269,9 @@ fun SettingsScreen(
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Keep screen awake", style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_keep_screen_awake), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Keep the printer detail screen on while a print is running.",
+                                stringResource(R.string.settings_keep_screen_awake_summary),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -271,9 +285,9 @@ fun SettingsScreen(
             }
 
             item {
-                SectionCard("Printers") {
+                SectionCard(stringResource(R.string.settings_printers)) {
                     if (profiles.isEmpty()) {
-                        Text("No printers configured", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.settings_no_printers_configured), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         profiles.forEachIndexed { index, profile ->
                             var menuOpen by remember(profile.id) { mutableStateOf(false) }
@@ -281,19 +295,19 @@ fun SettingsScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(profile.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        profile.driver.displayName(),
+                                        stringResource(profile.driver.uiSpec().displayName),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                TextButton(onClick = { editingPrinter = profile }) { Text("Edit") }
+                                TextButton(onClick = { editingPrinter = profile }) { Text(stringResource(R.string.common_edit)) }
                                 Box {
                                     IconButton(onClick = { menuOpen = true }) {
-                                        Icon(Icons.Outlined.MoreVert, contentDescription = "More options for ${profile.name}")
+                                        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.settings_more_options_for_printer, profile.name))
                                     }
                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                         DropdownMenuItem(
-                                            text = { Text("Move up") },
+                                            text = { Text(stringResource(R.string.settings_move_up)) },
                                             enabled = index > 0,
                                             onClick = {
                                                 menuOpen = false
@@ -301,7 +315,7 @@ fun SettingsScreen(
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Move down") },
+                                            text = { Text(stringResource(R.string.settings_move_down)) },
                                             enabled = index < profiles.lastIndex,
                                             onClick = {
                                                 menuOpen = false
@@ -309,7 +323,7 @@ fun SettingsScreen(
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Remove", color = MaterialTheme.colorScheme.error) },
+                                            text = { Text(stringResource(R.string.common_remove), color = MaterialTheme.colorScheme.error) },
                                             onClick = {
                                                 menuOpen = false
                                                 pendingDelete = profile
@@ -324,10 +338,10 @@ fun SettingsScreen(
             }
 
             item {
-                SectionCard("Printer groups") {
+                SectionCard(stringResource(R.string.settings_printer_groups)) {
                     if (settings.groups.isEmpty()) {
                         Text(
-                            "No groups yet. Group printers to filter the fleet view.",
+                            stringResource(R.string.settings_no_groups),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -337,14 +351,14 @@ fun SettingsScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(group.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "${group.printerIds.size} printers",
+                                        stringResource(R.string.settings_printer_count, group.printerIds.size),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                TextButton(onClick = { editingGroup = group }) { Text("Edit") }
+                                TextButton(onClick = { editingGroup = group }) { Text(stringResource(R.string.common_edit)) }
                                 IconButton(onClick = { pendingGroupDelete = group }) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete ${group.name}")
+                                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.settings_delete_group, group.name))
                                 }
                             }
                         }
@@ -352,19 +366,19 @@ fun SettingsScreen(
                     TextButton(onClick = {
                         newGroupName = ""
                         showNewGroup = true
-                    }) { Text("New group") }
+                    }) { Text(stringResource(R.string.settings_new_group)) }
                 }
             }
 
             item {
-                SectionCard("Backup") {
+                SectionCard(stringResource(R.string.settings_backup)) {
                     Text(
-                        "Export printers, groups and appearance settings as a JSON file.",
+                        stringResource(R.string.settings_backup_export_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { showExportBackup = true }) { Text("Export backup") }
-                    TextButton(onClick = { importBackupLauncher.launch("application/json") }) { Text("Import backup") }
+                    TextButton(onClick = { showExportBackup = true }) { Text(stringResource(R.string.settings_export_backup)) }
+                    TextButton(onClick = { importBackupLauncher.launch("application/json") }) { Text(stringResource(R.string.settings_import_backup)) }
                     AutomaticBackupControls(settings.automaticBackup)
                 }
             }
@@ -379,10 +393,10 @@ fun SettingsScreen(
             }
 
             item {
-                SectionCard("About") {
-                    Text("Zhop ${io.github.hermesgadget.zhop.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
-                    Text("A LAN-only fleet dashboard for Klipper and Bambu Lab printers.", style = MaterialTheme.typography.bodySmall)
-                    Text("GPL-3.0-or-later · no telemetry · no cloud", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionCard(stringResource(R.string.settings_about)) {
+                    Text(stringResource(R.string.settings_about_version, io.github.hermesgadget.zhop.BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.settings_about_description), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_about_license), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -459,15 +473,15 @@ fun SettingsScreen(
     pendingGroupDelete?.let { group ->
         AlertDialog(
             onDismissRequest = { pendingGroupDelete = null },
-            title = { Text("Delete ${group.name}?") },
-            text = { Text("This removes the group from Zhop. The printers stay in the fleet.") },
+            title = { Text(stringResource(R.string.settings_delete_group_title, group.name)) },
+            text = { Text(stringResource(R.string.settings_delete_group_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteGroup(group.id)
                     pendingGroupDelete = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { pendingGroupDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingGroupDelete = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }

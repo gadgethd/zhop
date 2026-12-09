@@ -10,20 +10,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.MaintenanceDueState
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.schedule.scheduleTarget
 import io.github.hermesgadget.zhop.service.ScheduledPrinting
 import io.github.hermesgadget.zhop.ui.components.SectionCard
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** Mount in the system sheet only for Moonraker. Driver-reported Bambu items stay on their existing path. */
 @Composable
@@ -41,6 +43,9 @@ internal fun LocalMaintenanceCard(profile: PrinterProfile) {
     var confirm by remember(target) { mutableStateOf(false) }
     var history by remember(target) { mutableStateOf(false) }
     val record = ledger?.record
+    val refreshFailed = stringResource(R.string.printer_maintenance_refresh_failed)
+    val saveFailed = stringResource(R.string.printer_maintenance_save_failed)
+    val recordFailed = stringResource(R.string.printer_maintenance_record_failed)
 
     suspend fun change(failure: String, action: suspend () -> Unit) {
         if (busy) return
@@ -53,38 +58,41 @@ internal fun LocalMaintenanceCard(profile: PrinterProfile) {
     }
 
     LaunchedEffect(profile.id, target) {
-        change("Could not refresh printer history.") { app.refreshMaintenance(profile) }
+        change(refreshFailed) { app.refreshMaintenance(profile) }
     }
-    SectionCard("Local maintenance") {
-        Text("Counts completed jobs in the printer’s retained history. Service records stay on this phone.")
+    SectionCard(stringResource(R.string.printer_local_maintenance)) {
+        Text(stringResource(R.string.printer_local_maintenance_body))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val refreshed = ledger?.refreshedAt
         if (record != null && refreshed != null) {
-            Text("${record.completedPrints} completed prints · ${hours(record.printSeconds)} print hours")
-            Text("Last refreshed ${whenText(refreshed)}", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.printer_maintenance_totals, record.completedPrints, hours(record.printSeconds)))
+            Text(stringResource(R.string.printer_maintenance_last_refreshed, whenText(refreshed)), style = MaterialTheme.typography.bodySmall)
             if (ledger?.historyReduced == true) {
-                Text("Printer history shrank. The reminder is unknown until you record the next service.")
+                Text(stringResource(R.string.printer_maintenance_history_shrank))
             } else {
                 val label = when (record.dueState) {
-                    MaintenanceDueState.DUE -> "Service due"
-                    MaintenanceDueState.NOT_DUE -> "Service not due"
-                    MaintenanceDueState.UNKNOWN -> "No reminder set"
+                    MaintenanceDueState.DUE -> stringResource(R.string.printer_maintenance_service_due)
+                    MaintenanceDueState.NOT_DUE -> stringResource(R.string.printer_maintenance_service_not_due)
+                    MaintenanceDueState.UNKNOWN -> stringResource(R.string.printer_maintenance_no_reminder)
                 }
-                Text(if (error == null) label else "Last known: $label")
+                Text(if (error == null) label else stringResource(R.string.printer_maintenance_last_known, label))
                 if (record.serviceHistory.isNotEmpty()) {
-                    Text("Since service: ${ledger?.printsSinceService} prints · ${hours(ledger?.secondsSinceService ?: 0)} print hours")
+                    Text(stringResource(R.string.printer_maintenance_since_service, "${ledger?.printsSinceService}", hours(ledger?.secondsSinceService ?: 0)))
                 }
             }
-        } else if (!busy) Text("No usage available yet.")
-        val intervals = listOfNotNull(record?.intervalPrints?.let { "$it prints" }, record?.intervalPrintSeconds?.let { "${hours(it)} print hours" })
-        if (intervals.isNotEmpty()) Text("Remind after ${intervals.joinToString(" or ")}")
+        } else if (!busy) Text(stringResource(R.string.printer_maintenance_no_usage))
+        val intervals = listOfNotNull(
+            record?.intervalPrints?.let { stringResource(R.string.printer_maintenance_prints_count, it) },
+            record?.intervalPrintSeconds?.let { stringResource(R.string.printer_maintenance_print_hours, hours(it)) },
+        )
+        if (intervals.isNotEmpty()) Text(stringResource(R.string.printer_maintenance_remind_after, intervals.joinToString(stringResource(R.string.printer_maintenance_or))))
         Row {
-            TextButton(onClick = { edit = true }, enabled = !busy) { Text("Set reminder") }
-            TextButton(onClick = { scope.launch { change("Could not refresh printer history.") { app.refreshMaintenance(profile) } } }, enabled = !busy) { Text("Refresh usage") }
+            TextButton(onClick = { edit = true }, enabled = !busy) { Text(stringResource(R.string.printer_maintenance_set_reminder)) }
+            TextButton(onClick = { scope.launch { change(refreshFailed) { app.refreshMaintenance(profile) } } }, enabled = !busy) { Text(stringResource(R.string.printer_maintenance_refresh_usage)) }
         }
         Row {
-            TextButton(onClick = { confirm = true }, enabled = !busy) { Text("Mark done") }
-            TextButton(onClick = { history = true }, enabled = !record?.serviceHistory.isNullOrEmpty()) { Text("Service history") }
+            TextButton(onClick = { confirm = true }, enabled = !busy) { Text(stringResource(R.string.printer_maintenance_mark_done)) }
+            TextButton(onClick = { history = true }, enabled = !record?.serviceHistory.isNullOrEmpty()) { Text(stringResource(R.string.printer_maintenance_service_history)) }
         }
         if (busy) LinearProgressIndicator()
     }
@@ -94,39 +102,39 @@ internal fun LocalMaintenanceCard(profile: PrinterProfile) {
         val count = prints.toLongOrNull()?.takeIf { it > 0 }
         val duration = printHours.toLongOrNull()?.takeIf { it in 1..Long.MAX_VALUE / 3600 }?.times(3600)
         AlertDialog(
-            onDismissRequest = { edit = false }, title = { Text("Maintenance reminder") },
+            onDismissRequest = { edit = false }, title = { Text(stringResource(R.string.printer_maintenance_reminder_title)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Enter either limit or both. Leave both blank to clear the reminder.")
-                OutlinedTextField(prints, { prints = it }, label = { Text("Completed prints") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(printHours, { printHours = it }, label = { Text("Print hours") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                Text(stringResource(R.string.printer_maintenance_reminder_body))
+                OutlinedTextField(prints, { prints = it }, label = { Text(stringResource(R.string.printer_maintenance_completed_prints)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(printHours, { printHours = it }, label = { Text(stringResource(R.string.printer_maintenance_print_hours_label)) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             } },
             confirmButton = { TextButton(enabled = (prints.isBlank() || count != null) && (printHours.isBlank() || duration != null), onClick = {
                 edit = false
-                scope.launch { change("Could not save the reminder.") { app.maintenance.setRule(profile.id, target, count, duration) } }
-            }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { edit = false }) { Text("Cancel") } },
+                scope.launch { change(saveFailed) { app.maintenance.setRule(profile.id, target, count, duration) } }
+            }) { Text(stringResource(R.string.common_save)) } },
+            dismissButton = { TextButton(onClick = { edit = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
     if (confirm) {
         AlertDialog(
-            onDismissRequest = { confirm = false }, title = { Text("Record maintenance for ${profile.name}?") },
-            text = { Text("Confirm that you completed the service. This logs today’s usage and resets the reminder. It won’t send a command to the printer.") },
+            onDismissRequest = { confirm = false }, title = { Text(stringResource(R.string.printer_maintenance_record_title, profile.name)) },
+            text = { Text(stringResource(R.string.printer_maintenance_record_body)) },
             confirmButton = { TextButton(onClick = {
                 confirm = false
-                scope.launch { change("Could not record service without a fresh usage reading.") { app.refreshMaintenance(profile, markDone = true) } }
-            }) { Text("Record service") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+                scope.launch { change(recordFailed) { app.refreshMaintenance(profile, markDone = true) } }
+            }) { Text(stringResource(R.string.printer_maintenance_record_service)) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
     if (history) {
         AlertDialog(
-            onDismissRequest = { history = false }, title = { Text("Service history") },
+            onDismissRequest = { history = false }, title = { Text(stringResource(R.string.printer_maintenance_service_history)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 record?.serviceHistory?.asReversed()?.forEach { event ->
-                    Text("${whenText(event.servicedAtEpochMillis)} · ${event.completedPrints} prints · ${hours(event.printSeconds)} print hours")
+                    Text(stringResource(R.string.printer_maintenance_history_row, whenText(event.servicedAtEpochMillis), event.completedPrints, hours(event.printSeconds)))
                 }
             } },
-            confirmButton = { TextButton(onClick = { history = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { history = false }) { Text(stringResource(R.string.common_close)) } },
         )
     }
 }

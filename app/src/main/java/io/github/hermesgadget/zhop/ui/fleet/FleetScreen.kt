@@ -33,8 +33,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ui.components.EmptyState
 import io.github.hermesgadget.zhop.ui.components.PrinterCard
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
@@ -59,10 +61,10 @@ fun FleetScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Zhop", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                         if (state.total > 0) {
                             Text(
-                                "${state.printing} printing · ${state.idle} idle · ${state.offline} offline",
+                                stringResource(R.string.fleet_status_summary, state.printing, state.idle, state.offline),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -71,10 +73,10 @@ fun FleetScreen(
                 },
                 actions = {
                     IconButton(onClick = onAddPrinter) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add printer")
+                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.fleet_add_printer))
                     }
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.common_settings))
                     }
                 },
             )
@@ -93,7 +95,7 @@ fun FleetScreen(
                     FilterChip(
                         selected = state.selectedGroupId == null,
                         onClick = { viewModel.setGroup(null) },
-                        label = { Text("All groups") },
+                        label = { Text(stringResource(R.string.fleet_all_groups)) },
                     )
                     state.groups.forEach { group ->
                         FilterChip(
@@ -119,7 +121,22 @@ fun FleetScreen(
                         FilterChip(
                             selected = state.filter == filter,
                             onClick = { viewModel.setFilter(filter) },
-                            label = { Text("${filter.label} $count") },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.fleet_filter_label_count,
+                                        stringResource(
+                                            when (filter) {
+                                                FleetFilter.ALL -> R.string.fleet_filter_all
+                                                FleetFilter.PRINTING -> R.string.fleet_filter_printing
+                                                FleetFilter.IDLE -> R.string.fleet_filter_idle
+                                                FleetFilter.OFFLINE -> R.string.fleet_filter_offline
+                                            },
+                                        ),
+                                        count,
+                                    ),
+                                )
+                            },
                         )
                     }
                 }
@@ -127,8 +144,8 @@ fun FleetScreen(
             when {
                 state.total == 0 -> {
                     EmptyState(
-                        title = "No printers yet",
-                        body = "Add a Klipper printer through Moonraker, or import Bambu printers from Bambuddy.",
+                        title = stringResource(R.string.fleet_no_printers_title),
+                        body = stringResource(R.string.fleet_no_printers_body),
                         modifier = Modifier.padding(top = 48.dp),
                     )
                     if (BuildConfig.DEBUG) {
@@ -136,20 +153,22 @@ fun FleetScreen(
                             onClick = viewModel::addDemoPrinter,
                             modifier = Modifier.padding(horizontal = 32.dp),
                         ) {
-                            Text("Load demo fleet")
+                            Text(stringResource(R.string.fleet_load_demo_fleet))
                         }
                     }
                 }
                 state.cards.isEmpty() -> {
-                    val emptyTitle = when (state.filter) {
-                        FleetFilter.ALL -> "No printers in this group"
-                        FleetFilter.PRINTING -> "No printers printing"
-                        FleetFilter.IDLE -> "No printers idle"
-                        FleetFilter.OFFLINE -> "No offline printers"
-                    }
+                    val emptyTitle = stringResource(
+                        when (state.filter) {
+                            FleetFilter.ALL -> R.string.fleet_no_printers_group
+                            FleetFilter.PRINTING -> R.string.fleet_no_printers_printing
+                            FleetFilter.IDLE -> R.string.fleet_no_printers_idle
+                            FleetFilter.OFFLINE -> R.string.fleet_no_offline_printers
+                        },
+                    )
                     EmptyState(
                         title = emptyTitle,
-                        body = "Choose another group or filter, or add a printer.",
+                        body = stringResource(R.string.fleet_empty_filter_body),
                         modifier = Modifier.padding(top = 32.dp),
                     )
                 }

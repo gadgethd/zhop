@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -54,6 +55,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.hermesgadget.zhop.MainActivity
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
@@ -107,7 +109,7 @@ class PrinterWidgetConfigureActivity : ComponentActivity() {
                         onCancel = { finish() },
                         onSave = { printerId ->
                             if (eligibleProfiles.first().none { it.id == printerId }) {
-                                Result.failure(IllegalArgumentException("This printer is no longer available."))
+                                Result.failure(IllegalArgumentException(getString(R.string.widget_configure_error_printer_unavailable)))
                             } else {
                                 saveWidget(appWidgetId, printerId, result)
                             }
@@ -131,7 +133,7 @@ class PrinterWidgetConfigureActivity : ComponentActivity() {
 
     private suspend fun saveWidget(appWidgetId: Int, printerId: String, result: Intent): Result<Unit> {
         val glanceId = printerGlanceId(appWidgetId)
-            ?: return Result.failure(IllegalStateException("This widget is no longer available."))
+            ?: return Result.failure(IllegalStateException(getString(R.string.widget_configure_error_widget_unavailable)))
         try {
             updateAppWidgetState(this, glanceId) { prefs ->
                 prefs[PrinterWidget.PRINTER_ID] = printerId
@@ -140,7 +142,7 @@ class PrinterWidgetConfigureActivity : ComponentActivity() {
             throw cancelled
         } catch (error: Exception) {
             Log.w("PrinterWidgetConfig", "Could not save widget selection", error)
-            return Result.failure(IllegalStateException("Could not save this widget."))
+            return Result.failure(IllegalStateException(getString(R.string.widget_configure_error_save_failed)))
         }
         // The selection is already saved. Don't report cancellation to the launcher if scheduling fails.
         try {
@@ -165,6 +167,7 @@ private fun ConfigureScreen(
     onSave: suspend (String) -> Result<Unit>,
 ) {
     val context = LocalContext.current
+    val saveFailedMessage = stringResource(R.string.widget_configure_error_save_failed)
     var selectedId by rememberSaveable { mutableStateOf(initialId) }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -178,7 +181,7 @@ private fun ConfigureScreen(
         scope.launch {
             onSave(id).onFailure {
                 saving = false
-                error = it.message ?: "Could not save this widget."
+                error = it.message ?: saveFailedMessage
             }
         }
     }
@@ -186,10 +189,10 @@ private fun ConfigureScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Choose a printer") },
+                title = { Text(stringResource(R.string.widget_choose_a_printer)) },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Cancel")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_cancel))
                     }
                 },
             )
@@ -203,18 +206,18 @@ private fun ConfigureScreen(
         ) {
             Spacer(Modifier.width(0.dp))
             Text(
-                text = "This widget will always show the printer you choose. Make another widget for another machine.",
+                text = stringResource(R.string.widget_configure_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 12.dp),
             )
             if (selectedId != null && profiles.none { it.id == selectedId }) {
-                Text("The selected printer is unavailable. Choose another printer to change the widget.",
+                Text(stringResource(R.string.widget_configure_printer_unavailable),
                     style = MaterialTheme.typography.bodyMedium)
             }
             if (profiles.isEmpty()) {
                 Text(
-                    text = "No visible printers. Open Zhop to add or show a printer.",
+                    text = stringResource(R.string.widget_configure_no_printers),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -224,7 +227,7 @@ private fun ConfigureScreen(
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
                     onCancel()
-                }) { Text("Open Zhop") }
+                }) { Text(stringResource(R.string.widget_open_zhop)) }
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
@@ -259,9 +262,9 @@ private fun ConfigureScreen(
                                     Text(profile.name, style = MaterialTheme.typography.titleMedium)
                                     Text(
                                         when (profile.driver) {
-                                            DriverType.MOONRAKER -> "Klipper · Moonraker"
-                                            DriverType.BAMBUDDY -> "Bambu · Bambuddy"
-                                            DriverType.BAMBU_LAN -> "Bambu Lab · LAN"
+                                            DriverType.MOONRAKER -> stringResource(R.string.widget_driver_moonraker)
+                                            DriverType.BAMBUDDY -> stringResource(R.string.widget_driver_bambuddy)
+                                            DriverType.BAMBU_LAN -> stringResource(R.string.widget_driver_bambu_lan)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -294,7 +297,7 @@ private fun ConfigureScreen(
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text("Use this printer")
+                        Text(stringResource(R.string.widget_configure_use_printer))
                     }
                 }
             }

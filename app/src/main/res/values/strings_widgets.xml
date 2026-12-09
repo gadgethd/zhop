@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget chrome, metrics and empty states. -->
+    <string name="widget_brand">ZHOP</string>
+    <string name="widget_label_active">ACTIVE</string>
+    <string name="widget_label_printer">PRINTER</string>
+    <string name="widget_label_fleet">FLEET</string>
+    <string name="widget_label_printers">PRINTERS</string>
+    <string name="widget_jobs_count">%1$d JOBS</string>
+    <string name="widget_open_zhop">Open Zhop</string>
+    <string name="widget_seen">SEEN</string>
+    <string name="widget_retry">RETRY</string>
+    <string name="widget_auto_retry">AUTO-RETRY</string>
+    <string name="widget_check_power_and_network">Check power and network.</string>
+    <string name="widget_open_zhop_check_connection">Open Zhop to check the connection.</string>
+    <string name="widget_retry_in_zhop">Retry in Zhop</string>
+    <string name="widget_waiting_for_printer">Waiting for printer</string>
+    <string name="widget_waiting_for_printer_data">Waiting for printer data</string>
+    <string name="widget_printer_unavailable">Printer unavailable</string>
+    <string name="widget_choose_a_printer">Choose a printer</string>
+    <string name="widget_tap_to_configure">Tap to configure</string>
+    <string name="widget_tap_to_choose_printer">Tap to choose a printer</string>
+    <string name="widget_ready">READY</string>
+    <string name="widget_ready_to_print">Ready to print</string>
+    <string name="widget_no_active_job">NO ACTIVE JOB</string>
+    <string name="widget_start_print_when_ready">Start a print from Zhop when you\'re ready.</string>
+    <string name="widget_check_printer_power_network">Check the printer\'s power and network.</string>
+    <string name="widget_temperatures">TEMPERATURES</string>
+    <string name="widget_job">JOB</string>
+    <string name="widget_nozzle">NOZZLE</string>
+    <string name="widget_bed">BED</string>
+    <string name="widget_layer">LAYER</string>
+    <string name="widget_left">LEFT</string>
+    <string name="widget_elapsed">ELAPSED</string>
+    <string name="widget_remaining">REMAINING</string>
+    <string name="widget_filament">FILAMENT</string>
+    <string name="widget_ready_to_print_section">READY TO PRINT</string>
+    <string name="widget_check_status">CHECK STATUS</string>
+    <string name="widget_open_zhop_to_start_job">Open Zhop to start a job.</string>
+    <string name="widget_open_zhop_for_details">Open Zhop for details.</string>
+    <string name="widget_open_zhop_to_get_started">Open Zhop to get started</string>
+    <string name="widget_add_a_printer">Add a printer</string>
+    <string name="widget_no_printers">No printers</string>
+    <string name="widget_more_count">+%1$d more</string>
+    <string name="widget_not_set_up">NOT SET UP</string>
+    <string name="widget_printing_count">%1$d printing</string>
+    <string name="widget_printer_count_one">1 printer</string>
+    <string name="widget_printer_count_many">%1$d printers</string>
+    <string name="widget_percent">%1$d%%</string>
+    <string name="widget_temperature">%1$d°</string>
+    <string name="widget_seen_time">Seen %1$s</string>
+    <string name="widget_last_known_at">Last known: %1$s · %2$s</string>
+    <string name="widget_last_known_time_unknown">Last known: %1$s · Time unknown</string>
+    <string name="widget_open_zhop_grant_access">Open Zhop to grant access</string>
+    <string name="widget_filament_grams">%1$d g</string>
+    <string name="widget_layer_of_total">%1$d/%2$d</string>
+    <string name="widget_duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="widget_duration_minutes">%1$dm</string>
+    <string name="widget_duration_under_minute">&lt;1m</string>
+
+    <!-- Per-widget printer configuration screen. -->
+    <string name="widget_configure_intro">This widget will always show the printer you choose. Make another widget for another machine.</string>
+    <string name="widget_configure_printer_unavailable">The selected printer is unavailable. Choose another printer to change the widget.</string>
+    <string name="widget_configure_no_printers">No visible printers. Open Zhop to add or show a printer.</string>
+    <string name="widget_configure_use_printer">Use this printer</string>
+    <string name="widget_configure_error_printer_unavailable">This printer is no longer available.</string>
+    <string name="widget_configure_error_widget_unavailable">This widget is no longer available.</string>
+    <string name="widget_configure_error_save_failed">Could not save this widget.</string>
+    <string name="widget_driver_moonraker">Klipper · Moonraker</string>
+    <string name="widget_driver_bambuddy">Bambu · Bambuddy</string>
+    <string name="widget_driver_bambu_lan">Bambu Lab · LAN</string>
+
+    <!-- Background monitor service. -->
+    <string name="service_printer_unavailable">Printer is unavailable</string>
+
+    <!-- Notification channels, titles and bodies. -->
+    <string name="notification_channel_monitor">Printer monitor</string>
+    <string name="notification_channel_monitor_description">Ongoing Zhop background monitor</string>
+    <string name="notification_channel_events">Printer events</string>
+    <string name="notification_channel_events_description">Print started, paused, resumed, finished and progress</string>
+    <string name="notification_channel_alerts">Printer errors</string>
+    <string name="notification_channel_alerts_description">Print failures and printer warnings</string>
+    <string name="notification_default_printer">Printer</string>
+    <string name="notification_default_material">Filament</string>
+    <string name="notification_print_started">Print started</string>
+    <string name="notification_print_paused">Print paused</string>
+    <string name="notification_print_resumed">Print resumed</string>
+    <string name="notification_print_finished">Print finished</string>
+    <string name="notification_print_failed">Print failed</string>
+    <string name="notification_progress_complete">%1$d%% complete</string>
+    <string name="notification_summary_title_attention">Zhop · printer needs attention</string>
+    <string name="notification_summary_title_printing_many">Zhop · %1$d printers printing</string>
+    <string name="notification_summary_title_printing">Zhop is printing</string>
+    <string name="notification_summary_title_paused">Zhop is paused</string>
+    <string name="notification_summary_title_preparing">Zhop is preparing</string>
+    <string name="notification_summary_attention_one">1 printer needs attention</string>
+    <string name="notification_summary_attention_many">%1$d printers need attention</string>
+    <string name="notification_summary_starting">Starting printer monitor</string>
+    <string name="notification_summary_offline_one">%1$d printer offline</string>
+    <string name="notification_summary_offline_many">%1$d printers offline</string>
+    <string name="notification_summary_all_quiet">%1$d printers monitored · all quiet</string>
+    <string name="notification_summary_printer_file">%1$s · %2$s</string>
+    <string name="notification_remaining_hours_minutes">%1$dh %2$dm left</string>
+    <string name="notification_remaining_minutes">%1$dm left</string>
+    <string name="notification_remaining_finishing">finishing</string>
+    <string name="notification_low_filament">Low filament: %1$s</string>
+    <string name="notification_low_spool_item">%1$s %2$s %3$d%% (threshold %4$d%%)</string>
+</resources>

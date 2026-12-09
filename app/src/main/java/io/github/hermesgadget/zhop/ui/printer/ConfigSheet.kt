@@ -16,9 +16,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.hermesgadget.zhop.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,11 +32,11 @@ fun ConfigSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Klipper config", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.printer_klipper_config), style = MaterialTheme.typography.headlineSmall)
             when {
                 loading -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(24.dp))
                 config.isNullOrBlank() -> Text(
-                    "No configuration reported.",
+                    stringResource(R.string.printer_config_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 32.dp),
                 )

@@ -9,18 +9,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.LocalTimeWindow
-import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrintScheduleState.*
+import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.schedule.*
 import io.github.hermesgadget.zhop.service.ScheduledPrinting
 import io.github.hermesgadget.zhop.ui.components.SectionCard
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.time.*
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 private val dateTimeFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z")
@@ -46,6 +48,9 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
     var selection by remember(profile.id) { mutableStateOf<ScheduleFile?>(null) }
     var editing by remember(profile.id) { mutableStateOf<ScheduledJob?>(null) }
     var cancelling by remember(profile.id) { mutableStateOf<ScheduledJob?>(null) }
+    val scheduleSettingsSaveFailed = stringResource(R.string.printer_schedule_settings_save_failed)
+    val scheduleSaveFailed = stringResource(R.string.printer_schedule_save_failed)
+    val cancelScheduleFailed = stringResource(R.string.printer_cancel_schedule_failed)
 
     fun change(failure: String, action: suspend () -> Unit) {
         if (saving) return
@@ -59,14 +64,14 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
         }
     }
 
-    SectionCard("Scheduled prints") {
-        Text("Approximate starts from this phone. Keep it connected to the printer’s network.")
-        if (settings?.schedulingEnabled == false) Text("Scheduled printing is off.")
+    SectionCard(stringResource(R.string.printer_scheduled_prints)) {
+        Text(stringResource(R.string.printer_schedule_body))
+        if (settings?.schedulingEnabled == false) Text(stringResource(R.string.printer_schedule_off))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { config = true }, enabled = settings != null && !saving) { Text("Schedule settings") }
+            TextButton(onClick = { config = true }, enabled = settings != null && !saving) { Text(stringResource(R.string.printer_schedule_settings)) }
             TextButton(onClick = { chooseFile = true }, enabled = settings?.schedulingEnabled == true && !saving) {
-                Text("Schedule a print")
+                Text(stringResource(R.string.printer_schedule_a_print))
             }
         }
         jobs.filter { it.schedule.printerId == profile.id && it.target == profile.scheduleTarget() }
@@ -75,25 +80,25 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
                 HorizontalDivider()
                 Text(job.file.name, style = MaterialTheme.typography.titleSmall)
                 val status = when (job.schedule.state) {
-                    SCHEDULED -> "Scheduled"
-                    WAITING -> "Waiting"
-                    STARTED -> "Start accepted by printer queue"
-                    FAILED -> "Failed"
-                    CANCELLED -> "Cancelled"
-                    UNCONFIRMED -> "Start unconfirmed"
+                    SCHEDULED -> stringResource(R.string.printer_schedule_status_scheduled)
+                    WAITING -> stringResource(R.string.printer_waiting)
+                    STARTED -> stringResource(R.string.printer_schedule_status_started)
+                    FAILED -> stringResource(R.string.printer_schedule_status_failed)
+                    CANCELLED -> stringResource(R.string.printer_schedule_status_cancelled)
+                    UNCONFIRMED -> stringResource(R.string.printer_schedule_status_unconfirmed)
                 }
-                Text("${job.localStart().format(dateTimeFormat)} · $status")
+                Text(stringResource(R.string.printer_schedule_line, job.localStart().format(dateTimeFormat), status))
                 job.schedule.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (job.pending) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { editing = job; selection = job.file }, enabled = !saving && settings?.schedulingEnabled == true) { Text("Edit") }
-                    TextButton(onClick = { cancelling = job }, enabled = !saving) { Text("Cancel schedule") }
+                    TextButton(onClick = { editing = job; selection = job.file }, enabled = !saving && settings?.schedulingEnabled == true) { Text(stringResource(R.string.common_edit)) }
+                    TextButton(onClick = { cancelling = job }, enabled = !saving) { Text(stringResource(R.string.printer_cancel_schedule)) }
                 }
             }
     }
     if (config) settings?.let { current ->
         ScheduleSettingsDialog(current.schedulingEnabled, current.offPeakWindow, { config = false }) { enabled, window ->
             config = false
-            change("Could not save schedule settings.") {
+            change(scheduleSettingsSaveFailed) {
                 app.settings.setOffPeakWindow(window)
                 app.scheduler.changeEnabled(enabled) { app.settings.setSchedulingEnabled(enabled) }
             }
@@ -108,20 +113,20 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
         ScheduleTimeDialog(profile.name, file, editing, settings?.offPeakWindow, { selection = null }) { at, window ->
             val replacement = editing
             selection = null
-            change("Could not save the schedule. Check the time and try again.") {
+            change(scheduleSaveFailed) {
                 app.scheduler.save(profile.id, profile.scheduleTarget(), file, at.toInstant().toEpochMilli(), at.zone, window, replacement)
             }
         }
     }
     cancelling?.let { job ->
         AlertDialog(
-            onDismissRequest = { cancelling = null }, title = { Text("Cancel this schedule?") },
-            text = { Text("Cancelling ${job.file.name} here won’t stop an active print or remove a job already sent to the printer.") },
+            onDismissRequest = { cancelling = null }, title = { Text(stringResource(R.string.printer_cancel_schedule_title)) },
+            text = { Text(stringResource(R.string.printer_cancel_schedule_body, job.file.name)) },
             confirmButton = { TextButton(onClick = {
                 cancelling = null
-                change("This schedule can no longer be cancelled. Check the printer’s queue.") { check(app.scheduler.cancel(job)) }
-            }) { Text("Cancel schedule") } },
-            dismissButton = { TextButton(onClick = { cancelling = null }) { Text("Keep schedule") } },
+                change(cancelScheduleFailed) { check(app.scheduler.cancel(job)) }
+            }) { Text(stringResource(R.string.printer_cancel_schedule)) } },
+            dismissButton = { TextButton(onClick = { cancelling = null }) { Text(stringResource(R.string.printer_keep_schedule)) } },
         )
     }
 }
@@ -133,16 +138,16 @@ private fun ScheduleSettingsDialog(enabled: Boolean, window: LocalTimeWindow?, d
     var end by remember { mutableStateOf(window?.let { timeText(it.endMinuteOfDay) }.orEmpty()) }
     val rule = minute(start)?.let { first -> minute(end)?.takeUnless { it == first }?.let { LocalTimeWindow(first, it) } }
     AlertDialog(
-        onDismissRequest = dismiss, title = { Text("Schedule settings") },
+        onDismissRequest = dismiss, title = { Text(stringResource(R.string.printer_schedule_settings)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Switch(allow, { allow = it }); Text("Allow scheduled starts") }
-            Text("Turning this off cancels pending schedules on this phone.")
-            Text("Optional off-peak hours (24-hour time). Leave both fields blank to turn off the window. Changes affect new or edited schedules.")
-            OutlinedTextField(start, { start = it }, label = { Text("Off-peak start (HH:mm)") }, singleLine = true)
-            OutlinedTextField(end, { end = it }, label = { Text("Off-peak end (HH:mm)") }, singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Switch(allow, { allow = it }); Text(stringResource(R.string.printer_allow_scheduled_starts)) }
+            Text(stringResource(R.string.printer_schedule_disable_hint))
+            Text(stringResource(R.string.printer_schedule_offpeak_hint))
+            OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.printer_offpeak_start)) }, singleLine = true)
+            OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.printer_offpeak_end)) }, singleLine = true)
         } },
-        confirmButton = { TextButton(onClick = { save(allow, rule) }, enabled = rule != null || (start.isBlank() && end.isBlank())) { Text("Save") } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { save(allow, rule) }, enabled = rule != null || (start.isBlank() && end.isBlank())) { Text(stringResource(R.string.common_save)) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -157,15 +162,15 @@ private fun ScheduleFileDialog(app: ScheduledPrinting, profile: PrinterProfile, 
         catch (_: Exception) { error = true }
     }
     AlertDialog(
-        onDismissRequest = dismiss, title = { Text("Choose a print file") },
+        onDismissRequest = dismiss, title = { Text(stringResource(R.string.printer_choose_print_file)) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val loaded = files
             when {
-                error -> Text("Could not load files from the printer server.")
+                error -> Text(stringResource(R.string.printer_load_files_failed))
                 loaded == null -> CircularProgressIndicator()
-                loaded.isEmpty() -> Text("No files available to schedule.")
+                loaded.isEmpty() -> Text(stringResource(R.string.printer_no_files_to_schedule))
                 else -> {
-                    OutlinedTextField(query, { query = it }, label = { Text("Find a file") }, singleLine = true)
+                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.printer_find_file)) }, singleLine = true)
                     LazyColumn(Modifier.heightIn(max = 240.dp)) {
                         items(loaded.filter { it.name.contains(query, ignoreCase = true) }, key = { it.id }) { file ->
                             TextButton(onClick = { select(file) }) { Text(file.name) }
@@ -174,7 +179,7 @@ private fun ScheduleFileDialog(app: ScheduledPrinting, profile: PrinterProfile, 
                 }
             }
         } },
-        confirmButton = { TextButton(onClick = dismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_close)) } },
     )
 }
 
@@ -192,10 +197,10 @@ private fun ScheduleTimeDialog(
     val at = local?.takeIf { zone.rules.getValidOffsets(it).size == 1 }?.atZone(zone)
     val valid = at?.isAfter(ZonedDateTime.now(zone)) == true && (!offPeak || (window != null && offPeakEnd(at, window) != null))
     AlertDialog(
-        onDismissRequest = dismiss, title = { Text(if (editing == null) "Confirm scheduled start" else "Confirm new start time") },
+        onDismissRequest = dismiss, title = { Text(if (editing == null) stringResource(R.string.printer_confirm_scheduled_start) else stringResource(R.string.printer_confirm_new_start)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${file.name} on $printer")
-            Text("This can start the printer while Zhop is closed. Confirm the plate will be clear and the correct material is loaded. The start time is approximate.")
+            Text(stringResource(R.string.printer_schedule_file_on_printer, file.name, printer))
+            Text(stringResource(R.string.printer_schedule_time_body))
             if (window != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Checkbox(offPeak, { checked ->
                     offPeak = checked
@@ -205,14 +210,14 @@ private fun ScheduleTimeDialog(
                         time = next.format(timeFormat)
                     }
                 })
-                Text("Off-peak (${timeText(window.startMinuteOfDay)}–${timeText(window.endMinuteOfDay)})")
+                Text(stringResource(R.string.printer_offpeak_window, timeText(window.startMinuteOfDay), timeText(window.endMinuteOfDay)))
             }
-            OutlinedTextField(date, { date = it }, label = { Text("Date (YYYY-MM-DD)") }, singleLine = true)
-            OutlinedTextField(time, { time = it }, label = { Text("Time (HH:mm)") }, singleLine = true)
+            OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.printer_date_label)) }, singleLine = true)
+            OutlinedTextField(time, { time = it }, label = { Text(stringResource(R.string.printer_time_label)) }, singleLine = true)
             Text(zone.id)
-            if (!valid) Text("Choose a future local time${if (offPeak) " within the off-peak window" else ""}.")
+            if (!valid) Text(if (offPeak) stringResource(R.string.printer_choose_future_time_offpeak) else stringResource(R.string.printer_choose_future_time))
         } },
-        confirmButton = { TextButton(onClick = { at?.let { save(it, window.takeIf { offPeak }) } }, enabled = valid) { Text("Confirm schedule") } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Back") } },
+        confirmButton = { TextButton(onClick = { at?.let { save(it, window.takeIf { offPeak }) } }, enabled = valid) { Text(stringResource(R.string.printer_confirm_schedule)) } },
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_back)) } },
     )
 }

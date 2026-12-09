@@ -25,14 +25,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 
 @Composable
 fun PrinterConsoleContent(console: List<String>, onSend: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        SectionCard("G-code console", Modifier.fillMaxSize()) {
+        SectionCard(stringResource(R.string.printer_console_title), Modifier.fillMaxSize()) {
             ConsoleContent(console, onSend, Modifier.weight(1f))
         }
     }
@@ -57,7 +59,7 @@ internal fun ConsoleContent(
                 value = command,
                 onValueChange = { command = it },
                 modifier = Modifier.weight(1f),
-                label = { Text("G-code or macro") },
+                label = { Text(stringResource(R.string.printer_console_input_label)) },
                 singleLine = true,
             )
             Spacer(Modifier.width(8.dp))
@@ -67,7 +69,7 @@ internal fun ConsoleContent(
                     command = ""
                 },
                 enabled = command.isNotBlank(),
-            ) { Text("Send") }
+            ) { Text(stringResource(R.string.printer_console_send)) }
         }
         Spacer(Modifier.padding(top = 8.dp))
         Column(
@@ -82,7 +84,7 @@ internal fun ConsoleContent(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (console.isEmpty()) {
                         Text(
-                            "No output yet. Commands you send and their acknowledgements appear here.",
+                            stringResource(R.string.printer_console_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

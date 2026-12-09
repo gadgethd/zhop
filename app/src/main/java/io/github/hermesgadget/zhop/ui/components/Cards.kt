@@ -33,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.CardSize
 import io.github.hermesgadget.zhop.core.model.ConnectionStatus
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
@@ -44,26 +46,27 @@ import io.github.hermesgadget.zhop.core.model.PrinterState
 
 @Composable
 fun StateChip(snapshot: PrinterSnapshot, modifier: Modifier = Modifier) {
+    val unknown = stringResource(R.string.common_unknown)
     val (label, container, content) = when {
         snapshot.connection == ConnectionStatus.AUTH_ERROR ->
-            Triple("Auth", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+            Triple(stringResource(R.string.components_state_auth), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
         snapshot.connection == ConnectionStatus.CONNECTING ->
-            Triple("Connecting", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+            Triple(stringResource(R.string.components_state_connecting), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
         snapshot.connection == ConnectionStatus.OFFLINE || snapshot.state == PrinterState.OFFLINE ->
-            Triple("Offline", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+            Triple(stringResource(R.string.components_state_offline), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
         snapshot.state == PrinterState.PRINTING ->
-            Triple("Printing", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+            Triple(stringResource(R.string.components_state_printing), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         snapshot.state == PrinterState.PAUSED ->
-            Triple("Paused", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
+            Triple(stringResource(R.string.components_state_paused), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
         snapshot.state == PrinterState.PREPARING ->
-            Triple("Preparing", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+            Triple(stringResource(R.string.components_state_preparing), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
         snapshot.state == PrinterState.FAILED ->
-            Triple("Failed", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+            Triple(stringResource(R.string.components_state_failed), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
         snapshot.state == PrinterState.FINISHED ->
-            Triple("Finished", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+            Triple(stringResource(R.string.components_state_finished), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         snapshot.state == PrinterState.IDLE ->
-            Triple("Idle", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-        else -> Triple(snapshot.rawState.ifBlank { "Unknown" }, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+            Triple(stringResource(R.string.components_state_idle), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        else -> Triple(snapshot.rawState.ifBlank { unknown }, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Surface(color = container, contentColor = content, shape = RoundedCornerShape(50), modifier = modifier) {
         Row(
@@ -124,7 +127,7 @@ fun PrinterCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        profile.driver.cardSubtitle(),
+                        stringResource(profile.driver.uiSpec().cardSubtitle),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -140,7 +143,7 @@ fun PrinterCard(
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)),
                     live = snapshot.state == PrinterState.PRINTING || snapshot.state == PrinterState.PAUSED,
                     rotationDegrees = snapshot.cameraRotation.takeIf { it != 0 } ?: primaryCamera?.rotation ?: 0,
-                    contentDescription = "${profile.name} camera",
+                    contentDescription = stringResource(R.string.components_printer_camera_description, profile.name),
                 )
             }
 
@@ -176,9 +179,9 @@ fun PrinterCard(
                 }
             } else {
                 val idleLabel = when {
-                    snapshot.connection == ConnectionStatus.CONNECTING -> "Connecting…"
-                    !snapshot.isOnline -> "Waiting for printer"
-                    else -> "Ready"
+                    snapshot.connection == ConnectionStatus.CONNECTING -> stringResource(R.string.components_connecting)
+                    !snapshot.isOnline -> stringResource(R.string.components_waiting_for_printer)
+                    else -> stringResource(R.string.components_ready)
                 }
                 Text(
                     snapshot.stateMessage?.takeIf { !snapshot.isOnline } ?: idleLabel,
@@ -202,7 +205,10 @@ fun PrinterCard(
                     IconButton(onClick = onPauseResume) {
                         Icon(
                             if (snapshot.state == PrinterState.PRINTING) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                            contentDescription = if (snapshot.state == PrinterState.PRINTING) "Pause" else "Resume",
+                            contentDescription = stringResource(
+                                if (snapshot.state == PrinterState.PRINTING) R.string.common_pause
+                                else R.string.common_resume,
+                            ),
                         )
                     }
                 }

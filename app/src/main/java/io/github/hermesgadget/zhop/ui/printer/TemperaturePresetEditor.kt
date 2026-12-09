@@ -33,8 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.TemperaturePreset
 import io.github.hermesgadget.zhop.core.presets.CustomPresets
 import io.github.hermesgadget.zhop.core.presets.PresetDraft
@@ -93,17 +95,17 @@ fun TemperaturePresetsSheet(
     pendingDelete?.let { preset ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete ${preset.name}?") },
-            text = { Text("This custom preset will be removed from every printer.") },
+            title = { Text(stringResource(R.string.printer_delete_named_title, preset.name)) },
+            text = { Text(stringResource(R.string.printer_delete_preset_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
                     save(CustomPresets.delete(presets, preset.id))
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -120,16 +122,18 @@ private fun PresetList(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Temperature presets", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.printer_temperature_presets), style = MaterialTheme.typography.headlineSmall)
         Text(
-            "PLA, PETG and ABS stay available on every printer. Custom presets are saved on this device and appear beside them.",
+            stringResource(R.string.printer_presets_body),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
-        Text("Built in", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.printer_builtin), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text(
-            CustomPresets.all(emptyList()).joinToString(" · ") { "${it.name} ${it.nozzle}/${it.bed}" },
+            CustomPresets.all(emptyList())
+                .map { stringResource(R.string.printer_preset_summary, it.name, it.nozzle, it.bed) }
+                .joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(
@@ -137,16 +141,16 @@ private fun PresetList(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Custom", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.printer_custom), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             TextButton(onClick = onAdd) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
                 Spacer(Modifier.width(4.dp))
-                Text("Add preset")
+                Text(stringResource(R.string.printer_add_preset))
             }
         }
         if (presets.isEmpty()) {
             Text(
-                "No custom presets yet. Add one for a filament or a temperature you use often.",
+                stringResource(R.string.printer_presets_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp),
@@ -173,17 +177,20 @@ private fun PresetRow(
         Column(Modifier.weight(1f)) {
             Text(preset.name, style = MaterialTheme.typography.bodyLarge)
             Text(
-                "${preset.nozzle} °C nozzle · ${preset.bed} °C bed" +
-                    if (preset.customGcode.isNullOrBlank()) "" else " · custom G-code",
+                if (preset.customGcode.isNullOrBlank()) {
+                    stringResource(R.string.printer_preset_temps, preset.nozzle, preset.bed)
+                } else {
+                    stringResource(R.string.printer_preset_temps_gcode, preset.nozzle, preset.bed)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = onEdit) {
-            Icon(Icons.Outlined.Edit, contentDescription = "Edit ${preset.name}")
+            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.printer_edit_preset, preset.name))
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Outlined.Delete, contentDescription = "Delete ${preset.name}")
+            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.printer_delete_preset, preset.name))
         }
     }
 }
@@ -219,7 +226,7 @@ private fun PresetForm(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            if (initial == null) "Add temperature preset" else "Edit ${initial.name}",
+            if (initial == null) stringResource(R.string.printer_add_temperature_preset) else stringResource(R.string.printer_edit_temperature_preset, initial.name),
             style = MaterialTheme.typography.headlineSmall,
         )
         OutlinedTextField(
@@ -228,7 +235,7 @@ private fun PresetForm(
                 draft = draft.copy(name = it)
                 clearError(PresetField.NAME)
             },
-            label = { Text("Name") },
+            label = { Text(stringResource(R.string.common_name)) },
             singleLine = true,
             isError = nameError != null,
             supportingText = if (nameError == null) null else {
@@ -243,7 +250,7 @@ private fun PresetForm(
                     draft = draft.copy(nozzle = it)
                     clearError(PresetField.NOZZLE)
                 },
-                label = { Text("Nozzle °C") },
+                label = { Text(stringResource(R.string.printer_nozzle_celsius)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = nozzleError != null,
@@ -258,7 +265,7 @@ private fun PresetForm(
                     draft = draft.copy(bed = it)
                     clearError(PresetField.BED)
                 },
-                label = { Text("Bed °C") },
+                label = { Text(stringResource(R.string.printer_bed_celsius)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = bedError != null,
@@ -269,16 +276,21 @@ private fun PresetForm(
             )
         }
         Text(
-            "Nozzle ${CustomPresets.nozzleRange.first}–${CustomPresets.nozzleRange.last} °C, " +
-                "bed ${CustomPresets.bedRange.first}–${CustomPresets.bedRange.last} °C.",
+            stringResource(
+                R.string.printer_preset_range,
+                CustomPresets.nozzleRange.first,
+                CustomPresets.nozzleRange.last,
+                CustomPresets.bedRange.first,
+                CustomPresets.bedRange.last,
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
             value = draft.customGcode,
             onValueChange = { draft = draft.copy(customGcode = it) },
-            label = { Text("Custom G-code (optional)") },
-            supportingText = { Text("Runs after the nozzle and bed targets are set.") },
+            label = { Text(stringResource(R.string.printer_custom_gcode_optional)) },
+            supportingText = { Text(stringResource(R.string.printer_custom_gcode_hint)) },
             minLines = 2,
             maxLines = 4,
             modifier = Modifier.fillMaxWidth(),
@@ -288,20 +300,21 @@ private fun PresetForm(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = ::submit) { Text("Save preset") }
+            Button(onClick = ::submit) { Text(stringResource(R.string.printer_save_preset)) }
         }
     }
 }
 
+@Composable
 private fun PresetError.message(): String = when (this) {
-    PresetError.BLANK_NAME -> "Enter a name"
-    PresetError.NAME_TOO_LONG -> "Use ${CustomPresets.MAX_NAME_LENGTH} characters or fewer"
-    PresetError.DUPLICATE_NAME -> "A preset with this name already exists"
-    PresetError.NOZZLE_NOT_A_NUMBER -> "Enter a whole number"
+    PresetError.BLANK_NAME -> stringResource(R.string.printer_error_enter_name)
+    PresetError.NAME_TOO_LONG -> stringResource(R.string.printer_error_name_too_long, CustomPresets.MAX_NAME_LENGTH)
+    PresetError.DUPLICATE_NAME -> stringResource(R.string.printer_error_duplicate_name)
+    PresetError.NOZZLE_NOT_A_NUMBER -> stringResource(R.string.printer_error_whole_number)
     PresetError.NOZZLE_OUT_OF_RANGE ->
-        "Use ${CustomPresets.nozzleRange.first}–${CustomPresets.nozzleRange.last} °C"
-    PresetError.BED_NOT_A_NUMBER -> "Enter a whole number"
-    PresetError.BED_OUT_OF_RANGE -> "Use ${CustomPresets.bedRange.first}–${CustomPresets.bedRange.last} °C"
+        stringResource(R.string.printer_error_range, CustomPresets.nozzleRange.first, CustomPresets.nozzleRange.last)
+    PresetError.BED_NOT_A_NUMBER -> stringResource(R.string.printer_error_whole_number)
+    PresetError.BED_OUT_OF_RANGE -> stringResource(R.string.printer_error_range, CustomPresets.bedRange.first, CustomPresets.bedRange.last)
 }

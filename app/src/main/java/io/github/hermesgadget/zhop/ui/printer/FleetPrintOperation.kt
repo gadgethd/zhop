@@ -1,5 +1,7 @@
 package io.github.hermesgadget.zhop.ui.printer
 
+import androidx.annotation.StringRes
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.CommandResult
 import io.github.hermesgadget.zhop.core.model.FailureKind
 import io.github.hermesgadget.zhop.core.model.PrintFile
@@ -13,7 +15,12 @@ import kotlinx.coroutines.launch
 
 internal data class FleetTarget(val id: String, val name: String)
 internal enum class FleetTargetStatus { WAITING, SENDING, ACKNOWLEDGED, FAILED, UNKNOWN, NOT_SENT }
-internal data class FleetTargetResult(val target: FleetTarget, val status: FleetTargetStatus, val detail: String? = null)
+internal data class FleetTargetResult(
+    val target: FleetTarget,
+    val status: FleetTargetStatus,
+    val detail: String? = null,
+    @StringRes val detailRes: Int? = null,
+)
 
 internal sealed interface FleetPrintState {
     data object Idle : FleetPrintState
@@ -80,9 +87,9 @@ internal class FleetPrintOperation(
         // Publish before launching so two taps cannot both submit the same choice.
         current.value = operation
         scope.launch {
-            fun record(index: Int, status: FleetTargetStatus, detail: String? = null) {
+            fun record(index: Int, status: FleetTargetStatus, detail: String? = null, detailRes: Int? = null) {
                 operation = operation.copy(results = operation.results.mapIndexed { i, result ->
-                    if (i == index) result.copy(status = status, detail = detail) else result
+                    if (i == index) result.copy(status = status, detail = detail, detailRes = detailRes) else result
                 })
                 current.value = operation
             }
@@ -90,7 +97,7 @@ internal class FleetPrintOperation(
                 operation.results.forEachIndexed { index, result ->
                     ensureActive()
                     if (!canAccessLan()) {
-                        record(index, FleetTargetStatus.NOT_SENT, "Local network access is off.")
+                        record(index, FleetTargetStatus.NOT_SENT, detailRes = R.string.printer_fleet_local_access_off)
                         return@forEachIndexed
                     }
                     record(index, FleetTargetStatus.SENDING)
@@ -102,7 +109,7 @@ internal class FleetPrintOperation(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        record(index, FleetTargetStatus.UNKNOWN, "No start confirmation was received.")
+                        record(index, FleetTargetStatus.UNKNOWN, detailRes = R.string.printer_fleet_no_confirmation)
                     }
                 }
             } finally {

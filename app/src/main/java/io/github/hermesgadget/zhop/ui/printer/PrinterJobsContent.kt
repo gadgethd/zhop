@@ -1,7 +1,6 @@
 package io.github.hermesgadget.zhop.ui.printer
 
 import android.content.Intent
-import androidx.core.content.FileProvider
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.HistoryEntry
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
@@ -41,10 +43,10 @@ import io.github.hermesgadget.zhop.core.model.QueueItem
 import io.github.hermesgadget.zhop.core.model.Timelapse
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 import io.github.hermesgadget.zhop.ui.components.formatDuration
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 @Composable
 fun PrinterJobsContent(
@@ -62,6 +64,8 @@ fun PrinterJobsContent(
     var pendingQueueStart by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val timelapseUnavailable = stringResource(R.string.printer_timelapse_unavailable)
+    val noAppTimelapse = stringResource(R.string.printer_no_app_timelapse)
 
     LaunchedEffect(Unit) {
         if (history.isEmpty() && queue.isEmpty()) viewModel.loadJobs()
@@ -72,7 +76,7 @@ fun PrinterJobsContent(
         scope.launch {
             val bytes = viewModel.timelapseBytes(item)
             if (bytes == null) {
-                snackbar.showSnackbar("Timelapse unavailable")
+                snackbar.showSnackbar(timelapseUnavailable)
                 return@launch
             }
             val directory = File(context.cacheDir, "timelapse").apply { mkdirs() }
@@ -84,7 +88,7 @@ fun PrinterJobsContent(
                 .setDataAndType(uri, item.mimeType)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             runCatching { context.startActivity(intent) }
-                .onFailure { snackbar.showSnackbar("No app can open this timelapse") }
+                .onFailure { snackbar.showSnackbar(noAppTimelapse) }
         }
     }
 
@@ -93,11 +97,11 @@ fun PrinterJobsContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Jobs", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.printer_tab_jobs), style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = {
                 viewModel.loadJobs()
                 viewModel.loadTimelapses()
-            }) { Text("Refresh") }
+            }) { Text(stringResource(R.string.common_refresh)) }
         }
         if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         QueueCard(
@@ -116,30 +120,30 @@ fun PrinterJobsContent(
     pendingReprint?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingReprint = null },
-            title = { Text("Print ${entry.fileName} again?") },
-            text = { Text("This starts a new print on the selected printer.") },
+            title = { Text(stringResource(R.string.printer_reprint_title, entry.fileName)) },
+            text = { Text(stringResource(R.string.printer_reprint_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingReprint = null
                     viewModel.reprintHistory(entry)
-                }) { Text("Start print") }
+                }) { Text(stringResource(R.string.printer_start_print)) }
             },
-            dismissButton = { TextButton(onClick = { pendingReprint = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingReprint = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
     if (pendingQueueStart) {
         AlertDialog(
             onDismissRequest = { pendingQueueStart = false },
-            title = { Text("Start the print queue?") },
-            text = { Text("The next queued job will start on this printer.") },
+            title = { Text(stringResource(R.string.printer_start_queue_title)) },
+            text = { Text(stringResource(R.string.printer_start_queue_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingQueueStart = false
                     viewModel.startQueue()
-                }) { Text("Start queue") }
+                }) { Text(stringResource(R.string.printer_start_queue)) }
             },
-            dismissButton = { TextButton(onClick = { pendingQueueStart = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingQueueStart = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -153,18 +157,18 @@ private fun QueueCard(
     onMove: (QueueItem, Int) -> Unit,
     onCancel: (QueueItem) -> Unit,
 ) {
-    SectionCard("Queue") {
+    SectionCard(stringResource(R.string.printer_queue)) {
         if (queue.isEmpty()) {
-            Text("Queue is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.printer_queue_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "Files added to the printer queue appear here.",
+                stringResource(R.string.printer_queue_empty_body),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onStart) { Text("Start queue") }
-                if (canPause) TextButton(onClick = onPause) { Text("Pause queue") }
+                TextButton(onClick = onStart) { Text(stringResource(R.string.printer_start_queue)) }
+                if (canPause) TextButton(onClick = onPause) { Text(stringResource(R.string.printer_pause_queue)) }
             }
             queue.forEachIndexed { index, item ->
                 Row(
@@ -175,18 +179,18 @@ private fun QueueCard(
                     Column(Modifier.weight(1f)) {
                         Text(item.fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            "${item.state} · position ${item.position + 1}",
+                            stringResource(R.string.printer_queue_position, item.state, item.position + 1),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = { onMove(item, -1) }, enabled = index > 0) {
-                        Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = "Move up")
+                        Icon(Icons.Outlined.KeyboardArrowUp, contentDescription = stringResource(R.string.printer_move_up))
                     }
                     IconButton(onClick = { onMove(item, 1) }, enabled = index < queue.lastIndex) {
-                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = "Move down")
+                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = stringResource(R.string.printer_move_down))
                     }
-                    TextButton(onClick = { onCancel(item) }) { Text("Remove") }
+                    TextButton(onClick = { onCancel(item) }) { Text(stringResource(R.string.common_remove)) }
                 }
             }
         }
@@ -199,10 +203,10 @@ private fun TimelapseCard(
     loading: Boolean,
     onPlay: (Timelapse) -> Unit,
 ) {
-    SectionCard("Timelapse") {
+    SectionCard(stringResource(R.string.printer_timelapse)) {
         when {
             loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            timelapses.isEmpty() -> Text("No timelapses available", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            timelapses.isEmpty() -> Text(stringResource(R.string.printer_no_timelapses), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> timelapses.forEach { item ->
                 Row(
                     Modifier.fillMaxWidth(),
@@ -217,7 +221,7 @@ private fun TimelapseCard(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { onPlay(item) }) {
-                        Text(if (item.mimeType.startsWith("video/")) "Play" else "View")
+                        Text(if (item.mimeType.startsWith("video/")) stringResource(R.string.printer_play) else stringResource(R.string.printer_view))
                     }
                 }
             }
@@ -227,9 +231,9 @@ private fun TimelapseCard(
 
 @Composable
 private fun HistoryCard(history: List<HistoryEntry>, onReprint: (HistoryEntry) -> Unit) {
-    SectionCard("History") {
+    SectionCard(stringResource(R.string.printer_history)) {
         if (history.isEmpty()) {
-            Text("No print history", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.printer_no_history), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             history.forEach { entry ->
                 Row(
@@ -248,13 +252,13 @@ private fun HistoryCard(history: List<HistoryEntry>, onReprint: (HistoryEntry) -
                                 entry.status,
                                 whenText,
                                 entry.durationSeconds?.let { formatDuration(it) },
-                                entry.filamentGrams?.let { "%.1f g".format(it) },
+                                entry.filamentGrams?.let { stringResource(R.string.printer_filament_grams_short, it) },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { onReprint(entry) }) { Text("Print again") }
+                    TextButton(onClick = { onReprint(entry) }) { Text(stringResource(R.string.printer_print_again)) }
                 }
             }
         }

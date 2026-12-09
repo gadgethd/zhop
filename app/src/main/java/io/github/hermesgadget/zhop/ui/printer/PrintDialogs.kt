@@ -1,13 +1,13 @@
 package io.github.hermesgadget.zhop.ui.printer
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -22,10 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.core.model.PrintReadiness
@@ -95,7 +97,7 @@ private fun StartPrintDialogBody(
     val canStart = !showReadiness || report?.permitsStart(acknowledged) == true
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Start print?") },
+        title = { Text(stringResource(R.string.printer_start_print_title)) },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -103,26 +105,26 @@ private fun StartPrintDialogBody(
             ) {
                 Text(file.name, style = MaterialTheme.typography.bodyLarge)
                 if (showReadiness) PrintReadinessDetails(report)
-                if (changed) Text("The printer or file changed. Review the latest checks, or reopen this dialog.")
+                if (changed) Text(stringResource(R.string.printer_start_changed))
                 if (isBambu) {
                     Text(
-                        if (isBambuLan) "Zhop will start this file directly on the printer."
-                        else "Bambuddy will queue and start this file.",
+                        if (isBambuLan) stringResource(R.string.printer_start_bambu_lan)
+                        else stringResource(R.string.printer_start_bambuddy),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OptionRow("Bed levelling", options.bedLevelling) { chosen = options.copy(bedLevelling = it) }
-                    OptionRow("Flow calibration", options.flowCalibration) { chosen = options.copy(flowCalibration = it) }
-                    OptionRow("Vibration calibration", options.vibrationCalibration) {
+                    OptionRow(stringResource(R.string.printer_bed_levelling), options.bedLevelling) { chosen = options.copy(bedLevelling = it) }
+                    OptionRow(stringResource(R.string.printer_flow_calibration), options.flowCalibration) { chosen = options.copy(flowCalibration = it) }
+                    OptionRow(stringResource(R.string.printer_vibration_calibration), options.vibrationCalibration) {
                         chosen = options.copy(vibrationCalibration = it)
                     }
                     if (hasAms) {
-                        OptionRow("Use AMS", options.useAms) { chosen = options.copy(useAms = it) }
+                        OptionRow(stringResource(R.string.printer_use_ams), options.useAms) { chosen = options.copy(useAms = it) }
                     }
                 } else {
-                    Text("Moonraker will start this file on the printer.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.printer_start_moonraker), style = MaterialTheme.typography.bodySmall)
                 }
                 if (requiresAcknowledgement) {
-                    OptionRow("I checked the printer and want to start anyway", acknowledged) { acknowledged = it }
+                    OptionRow(stringResource(R.string.printer_start_acknowledge), acknowledged) { acknowledged = it }
                 }
             }
         },
@@ -135,9 +137,9 @@ private fun StartPrintDialogBody(
                         acknowledged = false
                     }
                 },
-            ) { Text(if (requiresAcknowledgement) "Start anyway" else "Start") }
+            ) { Text(if (requiresAcknowledgement) stringResource(R.string.printer_start_anyway) else stringResource(R.string.common_start)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -160,13 +162,13 @@ internal fun FleetPrintDialog(operation: FleetPrintOperation, state: FleetPrintS
         FleetPrintState.Idle -> Unit
         is FleetPrintState.Choosing -> AlertDialog(
             onDismissRequest = { operation.dismiss(state.id) },
-            title = { Text("Print on several printers") },
+            title = { Text(stringResource(R.string.printer_fleet_title)) },
             text = {
                 FleetPrintBody(state.fileName, state.sourceName) {
                     if (state.targets.isEmpty()) {
-                        Text("No other visible printers use the same connection type.")
+                        Text(stringResource(R.string.printer_fleet_no_targets))
                     } else {
-                        Text("Choose destinations. These printers use the same connection type, but may not be ready or able to receive this file.")
+                        Text(stringResource(R.string.printer_fleet_choose_body))
                         state.targets.forEach { target ->
                             val checked = target.id in state.selected
                             Row(
@@ -183,7 +185,7 @@ internal fun FleetPrintDialog(operation: FleetPrintOperation, state: FleetPrintS
                             }
                         }
                         Text(
-                            "Zhop sends a start request to each selected printer. If Zhop closes mid-batch, check the printers before starting again.",
+                            stringResource(R.string.printer_fleet_send_body),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -191,28 +193,28 @@ internal fun FleetPrintDialog(operation: FleetPrintOperation, state: FleetPrintS
             },
             confirmButton = {
                 TextButton(onClick = { operation.start(state.id) }, enabled = state.selected.isNotEmpty()) {
-                    Text(if (state.selected.size <= 1) "Start print" else "Start ${state.selected.size} prints")
+                    Text(if (state.selected.size <= 1) stringResource(R.string.printer_start_print) else stringResource(R.string.printer_start_n_prints, state.selected.size))
                 }
             },
-            dismissButton = { TextButton(onClick = { operation.dismiss(state.id) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { operation.dismiss(state.id) }) { Text(stringResource(R.string.common_cancel)) } },
         )
         is FleetPrintState.Submitted -> AlertDialog(
             onDismissRequest = { operation.dismiss(state.id) },
-            title = { Text(if (state.running) "Sending print requests…" else "Fleet print results") },
+            title = { Text(if (state.running) stringResource(R.string.printer_fleet_sending) else stringResource(R.string.printer_fleet_results)) },
             text = {
                 FleetPrintBody(state.fileName, state.sourceName) {
                     state.results.forEach { result ->
                         Text(result.target.name, style = MaterialTheme.typography.titleSmall)
                         Text(result.status.label(), style = MaterialTheme.typography.bodyMedium)
-                        result.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        (result.detail ?: result.detailRes?.let { stringResource(it) })?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                     if (!state.running && state.results.any { it.status == FleetTargetStatus.UNKNOWN }) {
-                        Text("Check the printers with unconfirmed starts before trying again.")
+                        Text(stringResource(R.string.printer_fleet_unconfirmed_hint))
                     }
                 }
             },
             confirmButton = {
-                if (!state.running) TextButton(onClick = { operation.dismiss(state.id) }) { Text("Done") }
+                if (!state.running) TextButton(onClick = { operation.dismiss(state.id) }) { Text(stringResource(R.string.common_done)) }
             },
         )
     }
@@ -225,16 +227,17 @@ private fun FleetPrintBody(fileName: String, sourceName: String, content: @Compo
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(fileName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("From $sourceName", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.printer_fleet_from, sourceName), style = MaterialTheme.typography.bodySmall)
         content()
     }
 }
 
+@Composable
 private fun FleetTargetStatus.label() = when (this) {
-    FleetTargetStatus.WAITING -> "Waiting"
-    FleetTargetStatus.SENDING -> "Sending"
-    FleetTargetStatus.ACKNOWLEDGED -> "Start acknowledged"
-    FleetTargetStatus.FAILED -> "Could not start"
-    FleetTargetStatus.UNKNOWN -> "Start not confirmed"
-    FleetTargetStatus.NOT_SENT -> "Not sent"
+    FleetTargetStatus.WAITING -> stringResource(R.string.printer_waiting)
+    FleetTargetStatus.SENDING -> stringResource(R.string.printer_sending)
+    FleetTargetStatus.ACKNOWLEDGED -> stringResource(R.string.printer_start_acknowledged)
+    FleetTargetStatus.FAILED -> stringResource(R.string.printer_could_not_start)
+    FleetTargetStatus.UNKNOWN -> stringResource(R.string.printer_start_not_confirmed)
+    FleetTargetStatus.NOT_SENT -> stringResource(R.string.printer_not_sent)
 }

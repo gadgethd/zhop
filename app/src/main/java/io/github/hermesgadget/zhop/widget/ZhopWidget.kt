@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
@@ -34,6 +35,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import io.github.hermesgadget.zhop.MainActivity
+import io.github.hermesgadget.zhop.R
 import java.text.DateFormat
 import java.util.Date
 
@@ -67,15 +69,16 @@ private fun WidgetBody(state: WidgetPresentation) {
 
 @Composable
 private fun FleetTiny(state: WidgetPresentation, active: WidgetPrinter?) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("ZHOP", style = brandStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_brand), style = brandStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
                 if (active != null) {
                     Text(active.displayStatus.shortLabel, style = metaStyle(), maxLines = 1)
                 } else {
-                    Text(printerCountLabel(state.printers.size), style = metaStyle(), maxLines = 1)
+                    Text(printerCountLabel(context, state.printers.size), style = metaStyle(), maxLines = 1)
                 }
             }
             Spacer(GlanceModifier.height(2.dp))
@@ -87,7 +90,7 @@ private fun FleetTiny(state: WidgetPresentation, active: WidgetPrinter?) {
                     maxLines = 1,
                 )
                 active?.progress?.let {
-                    Text("$it%", style = progressStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_percent, it), style = progressStyle(), maxLines = 1)
                 }
             }
         }
@@ -96,15 +99,16 @@ private fun FleetTiny(state: WidgetPresentation, active: WidgetPrinter?) {
 
 @Composable
 private fun FleetCompact(state: WidgetPresentation, active: WidgetPrinter?) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 11.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("ZHOP", style = brandStyle())
+                Text(context.getString(R.string.widget_brand), style = brandStyle())
                 Spacer(GlanceModifier.defaultWeight())
                 if (active != null) {
                     StatusPill(active.displayStatus)
                 } else {
-                    Text(printerCountLabel(state.printers.size), style = metaStyle(), maxLines = 1)
+                    Text(printerCountLabel(context, state.printers.size), style = metaStyle(), maxLines = 1)
                 }
             }
             Spacer(GlanceModifier.height(6.dp))
@@ -117,7 +121,7 @@ private fun FleetCompact(state: WidgetPresentation, active: WidgetPrinter?) {
                         maxLines = 1,
                     )
                     Text(
-                        text = active.progress?.let { "$it%" } ?: active.displayStatus.label,
+                        text = active.progress?.let { context.getString(R.string.widget_percent, it) } ?: active.displayStatus.label,
                         style = progressStyle(),
                     )
                 }
@@ -131,7 +135,7 @@ private fun FleetCompact(state: WidgetPresentation, active: WidgetPrinter?) {
                         style = titleStyle(),
                         maxLines = 1,
                     )
-                    Text(printerCountLabel(state.printers.size), style = metaStyle(), maxLines = 1)
+                    Text(printerCountLabel(context, state.printers.size), style = metaStyle(), maxLines = 1)
                 }
                 if (state.printers.isNotEmpty()) {
                     Spacer(GlanceModifier.height(3.dp))
@@ -144,6 +148,7 @@ private fun FleetCompact(state: WidgetPresentation, active: WidgetPrinter?) {
 
 @Composable
 private fun FleetMedium(state: WidgetPresentation, active: WidgetPrinter?) {
+    val context = LocalContext.current
     WidgetSurface {
         Row(
             modifier = GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 13.dp),
@@ -166,7 +171,7 @@ private fun FleetMedium(state: WidgetPresentation, active: WidgetPrinter?) {
             if (active != null) {
                 active.progress?.let {
                     Text(
-                        text = "$it%",
+                        text = context.getString(R.string.widget_percent, it),
                         style = heroPercentStyle(),
                     )
                 }
@@ -179,16 +184,17 @@ private fun FleetMedium(state: WidgetPresentation, active: WidgetPrinter?) {
 
 @Composable
 private fun FleetCard(state: WidgetPresentation, active: WidgetPrinter?) {
+    val context = LocalContext.current
     val size = LocalSize.current
     val maxRows = if (size.height >= 260.dp) 4 else 3
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp)) {
-            FleetHeader(state, trailing = printerCountLabel(state.printers.size).takeIf { state.printers.isNotEmpty() })
+            FleetHeader(state, trailing = printerCountLabel(context, state.printers.size).takeIf { state.printers.isNotEmpty() })
             Spacer(GlanceModifier.height(10.dp))
             if (active != null) {
                 ActiveHero(active, showMetrics = true)
                 Spacer(GlanceModifier.defaultWeight())
-                FooterRow(left = "Open Zhop", updated = state.printers.singleOrNull()?.lastSeenAt)
+                FooterRow(left = context.getString(R.string.widget_open_zhop), updated = state.printers.singleOrNull()?.lastSeenAt)
             } else {
                 Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
                     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -216,9 +222,9 @@ private fun FleetCard(state: WidgetPresentation, active: WidgetPrinter?) {
                                     .cornerRadius(12.dp)
                                     .padding(horizontal = 11.dp, vertical = 9.dp),
                             ) {
-                                Text("READY TO PRINT", style = sectionLabelStyle(), maxLines = 1)
+                                Text(context.getString(R.string.widget_ready_to_print_section), style = sectionLabelStyle(), maxLines = 1)
                                 Spacer(GlanceModifier.height(3.dp))
-                                Text("Open Zhop to start a job.", style = metaStyle(), maxLines = 1)
+                                Text(context.getString(R.string.widget_open_zhop_to_start_job), style = metaStyle(), maxLines = 1)
                             }
                         } else if (size.height >= 260.dp) {
                             Column(
@@ -228,14 +234,14 @@ private fun FleetCard(state: WidgetPresentation, active: WidgetPrinter?) {
                                     .cornerRadius(12.dp)
                                     .padding(horizontal = 11.dp, vertical = 9.dp),
                             ) {
-                                Text("CHECK STATUS", style = sectionLabelStyle(), maxLines = 1)
+                                Text(context.getString(R.string.widget_check_status), style = sectionLabelStyle(), maxLines = 1)
                                 Spacer(GlanceModifier.height(3.dp))
-                                Text("Open Zhop for details.", style = metaStyle(), maxLines = 1)
+                                Text(context.getString(R.string.widget_open_zhop_for_details), style = metaStyle(), maxLines = 1)
                             }
                         }
                     }
                     Spacer(GlanceModifier.defaultWeight())
-                    FooterRow(left = "Open Zhop", updated = state.printers.singleOrNull()?.lastSeenAt)
+                    FooterRow(left = context.getString(R.string.widget_open_zhop), updated = state.printers.singleOrNull()?.lastSeenAt)
                 }
             }
         }
@@ -244,6 +250,7 @@ private fun FleetCard(state: WidgetPresentation, active: WidgetPrinter?) {
 
 @Composable
 private fun FleetWide(state: WidgetPresentation, active: WidgetPrinter?) {
+    val context = LocalContext.current
     val compactLayout = LocalSize.current.width < 320.dp
     val detailWidth = if (compactLayout) 120.dp else 154.dp
     WidgetSurface {
@@ -264,17 +271,17 @@ private fun FleetWide(state: WidgetPresentation, active: WidgetPrinter?) {
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 FooterRow(
-                    left = "Open Zhop",
+                    left = context.getString(R.string.widget_open_zhop),
                     updated = state.printers.singleOrNull()?.lastSeenAt,
                     showUpdated = !compactLayout,
                 )
             }
             Spacer(GlanceModifier.width(16.dp))
             Column(modifier = GlanceModifier.width(detailWidth).fillMaxHeight()) {
-                Text("FLEET", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_label_fleet), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(7.dp))
                 if (state.printers.isEmpty()) {
-                    Text("No printers", style = metaStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_no_printers), style = metaStyle(), maxLines = 1)
                 } else {
                     state.printers.take(4).forEach { printer ->
                         PrinterRow(printer, compact = true)
@@ -282,7 +289,7 @@ private fun FleetWide(state: WidgetPresentation, active: WidgetPrinter?) {
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 if (state.printers.size > 4) {
-                    Text("+${state.printers.size - 4} more", style = footerStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_more_count, state.printers.size - 4), style = footerStyle(), maxLines = 1)
                 }
             }
         }
@@ -291,6 +298,7 @@ private fun FleetWide(state: WidgetPresentation, active: WidgetPrinter?) {
 
 @Composable
 private fun FleetBoard(state: WidgetPresentation, active: WidgetPrinter?) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
             FleetHeader(state)
@@ -311,7 +319,7 @@ private fun FleetBoard(state: WidgetPresentation, active: WidgetPrinter?) {
                     Text(state.summary, style = metaStyle(), maxLines = 1)
                 }
                 Spacer(GlanceModifier.height(13.dp))
-                Text("PRINTERS", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_label_printers), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(7.dp))
                 if (state.printers.isEmpty()) {
                     EmptyState()
@@ -324,7 +332,7 @@ private fun FleetBoard(state: WidgetPresentation, active: WidgetPrinter?) {
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                FooterRow(left = "Open Zhop", updated = state.printers.singleOrNull()?.lastSeenAt)
+                FooterRow(left = context.getString(R.string.widget_open_zhop), updated = state.printers.singleOrNull()?.lastSeenAt)
             }
         }
     }
@@ -332,6 +340,7 @@ private fun FleetBoard(state: WidgetPresentation, active: WidgetPrinter?) {
 
 @Composable
 private fun ActiveHero(printer: WidgetPrinter, showMetrics: Boolean) {
+    val context = LocalContext.current
     Column(GlanceModifier.fillMaxWidth()) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(GlanceModifier.defaultWeight()) {
@@ -350,7 +359,7 @@ private fun ActiveHero(printer: WidgetPrinter, showMetrics: Boolean) {
             Spacer(GlanceModifier.width(8.dp))
             printer.progress?.let {
                 Text(
-                    text = "$it%",
+                    text = context.getString(R.string.widget_percent, it),
                     style = heroPercentStyle(),
                 )
             }
@@ -360,10 +369,10 @@ private fun ActiveHero(printer: WidgetPrinter, showMetrics: Boolean) {
         if (showMetrics) {
             Spacer(GlanceModifier.height(10.dp))
             MetricPair(
-                leftLabel = "NOZZLE",
-                leftValue = printer.nozzle?.let { "$it°" } ?: "—",
-                rightLabel = "BED",
-                rightValue = printer.bed?.let { "$it°" } ?: "—",
+                leftLabel = context.getString(R.string.widget_nozzle),
+                leftValue = printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
+                rightLabel = context.getString(R.string.widget_bed),
+                rightValue = printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
             )
         }
     }
@@ -371,15 +380,16 @@ private fun ActiveHero(printer: WidgetPrinter, showMetrics: Boolean) {
 
 @Composable
 private fun FleetHeader(state: WidgetPresentation, trailing: String? = null) {
+    val context = LocalContext.current
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("ZHOP", style = brandStyle())
+        Text(context.getString(R.string.widget_brand), style = brandStyle())
         Spacer(GlanceModifier.width(7.dp))
-        Text("FLEET", style = sectionLabelStyle())
+        Text(context.getString(R.string.widget_label_fleet), style = sectionLabelStyle())
         Spacer(GlanceModifier.defaultWeight())
         val text = trailing ?: when {
-            state.printingCount > 0 -> "${state.printingCount} printing"
-            state.printers.isEmpty() -> "NOT SET UP"
-            else -> printerCountLabel(state.printers.size)
+            state.printingCount > 0 -> context.getString(R.string.widget_printing_count, state.printingCount)
+            state.printers.isEmpty() -> context.getString(R.string.widget_not_set_up)
+            else -> printerCountLabel(context, state.printers.size)
         }
         Text(text, style = headerMetaStyle(), maxLines = 1)
     }
@@ -422,6 +432,7 @@ internal fun MetricTile(label: String, value: String, modifier: GlanceModifier =
 
 @Composable
 internal fun PrinterMiniTile(printer: WidgetPrinter, modifier: GlanceModifier) {
+    val context = LocalContext.current
     Column(
         modifier = modifier
             .background(widgetColors().surfaceRaised)
@@ -439,8 +450,11 @@ internal fun PrinterMiniTile(printer: WidgetPrinter, modifier: GlanceModifier) {
             )
             Spacer(GlanceModifier.width(6.dp))
             Text(
-                text = if (printer.displayStatus.isActive) printer.progress?.let { "$it%" } ?: printer.displayStatus.shortLabel
-                else printer.displayStatus.shortLabel,
+                text = if (printer.displayStatus.isActive) {
+                    printer.progress?.let { context.getString(R.string.widget_percent, it) } ?: printer.displayStatus.shortLabel
+                } else {
+                    printer.displayStatus.shortLabel
+                },
                 style = metaStyle(),
                 maxLines = 1,
             )
@@ -454,6 +468,7 @@ internal fun PrinterMiniTile(printer: WidgetPrinter, modifier: GlanceModifier) {
 
 @Composable
 private fun PrinterWideRow(printer: WidgetPrinter) {
+    val context = LocalContext.current
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -473,8 +488,11 @@ private fun PrinterWideRow(printer: WidgetPrinter) {
                     maxLines = 1,
                 )
                 Text(
-                    text = if (printer.displayStatus.isActive) printer.progress?.let { "$it%" } ?: printer.displayStatus.label
-                    else printer.displayStatus.label,
+                    text = if (printer.displayStatus.isActive) {
+                        printer.progress?.let { context.getString(R.string.widget_percent, it) } ?: printer.displayStatus.label
+                    } else {
+                        printer.displayStatus.label
+                    },
                     style = metaStyle(),
                     maxLines = 1,
                 )
@@ -487,8 +505,8 @@ private fun PrinterWideRow(printer: WidgetPrinter) {
         Spacer(GlanceModifier.width(10.dp))
         Text(
             text = listOfNotNull(
-                printer.nozzle?.let { "${it}°" },
-                printer.bed?.let { "${it}°" },
+                printer.nozzle?.let { context.getString(R.string.widget_temperature, it) },
+                printer.bed?.let { context.getString(R.string.widget_temperature, it) },
             ).joinToString(" / ").ifBlank { "—" },
             style = metaStyle(),
             maxLines = 1,
@@ -498,6 +516,7 @@ private fun PrinterWideRow(printer: WidgetPrinter) {
 
 @Composable
 internal fun PrinterRow(printer: WidgetPrinter, compact: Boolean) {
+    val context = LocalContext.current
     Row(
         modifier = GlanceModifier.fillMaxWidth().padding(vertical = if (compact) 4.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -517,8 +536,11 @@ internal fun PrinterRow(printer: WidgetPrinter, compact: Boolean) {
         }
         Spacer(GlanceModifier.width(6.dp))
         Text(
-            text = if (printer.displayStatus.isActive) printer.progress?.let { "$it%" } ?: printer.displayStatus.shortLabel
-            else printer.displayStatus.shortLabel,
+            text = if (printer.displayStatus.isActive) {
+                printer.progress?.let { context.getString(R.string.widget_percent, it) } ?: printer.displayStatus.shortLabel
+            } else {
+                printer.displayStatus.shortLabel
+            },
             style = metaStyle(),
             maxLines = 1,
         )
@@ -527,24 +549,26 @@ internal fun PrinterRow(printer: WidgetPrinter, compact: Boolean) {
 
 @Composable
 internal fun FooterRow(left: String, updated: Long?, showUpdated: Boolean = true) {
+    val context = LocalContext.current
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(left, modifier = GlanceModifier.defaultWeight(), style = footerStyle(), maxLines = 1)
         if (showUpdated && updated != null && updated > 0) {
-            Text("Seen ${contactTime(updated)}", style = footerStyle(), maxLines = 1)
+            Text(context.getString(R.string.widget_seen_time, contactTime(updated)), style = footerStyle(), maxLines = 1)
         }
     }
 }
 
 @Composable
 internal fun EmptyState() {
+    val context = LocalContext.current
     Column(
         modifier = GlanceModifier.fillMaxWidth().padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("+", style = TextStyle(color = widgetColors().accent, fontSize = wfont(28f), fontWeight = FontWeight.Bold))
         Spacer(GlanceModifier.height(3.dp))
-        Text("Add a printer", style = titleStyle(), maxLines = 1)
-        Text("Open Zhop to get started", style = metaStyle(), maxLines = 1)
+        Text(context.getString(R.string.widget_add_a_printer), style = titleStyle(), maxLines = 1)
+        Text(context.getString(R.string.widget_open_zhop_to_get_started), style = metaStyle(), maxLines = 1)
     }
 }
 
@@ -614,15 +638,16 @@ internal fun CardDivider() {
     ) {}
 }
 
-internal fun printerCountLabel(count: Int): String =
-    if (count == 1) "1 printer" else "$count printers"
+internal fun printerCountLabel(context: Context, count: Int): String =
+    if (count == 1) context.getString(R.string.widget_printer_count_one)
+    else context.getString(R.string.widget_printer_count_many, count)
 
-internal fun durationShort(seconds: Long): String {
+internal fun durationShort(context: Context, seconds: Long): String {
     val minutes = (seconds / 60).coerceAtLeast(0)
     return when {
-        minutes >= 60 -> "${minutes / 60}h ${minutes % 60}m"
-        minutes > 0 -> "${minutes}m"
-        else -> "<1m"
+        minutes >= 60 -> context.getString(R.string.widget_duration_hours_minutes, minutes / 60, minutes % 60)
+        minutes > 0 -> context.getString(R.string.widget_duration_minutes, minutes)
+        else -> context.getString(R.string.widget_duration_under_minute)
     }
 }
 

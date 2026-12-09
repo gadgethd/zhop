@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
 import androidx.work.workDataOf
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.data.failureMessage
 import io.github.hermesgadget.zhop.core.data.valueOrNull
@@ -55,13 +56,13 @@ internal class ScheduledPrinting private constructor(private val context: Contex
     )
 
     suspend fun files(profile: PrinterProfile): List<ScheduleFile> {
-        val target = resolve(profile.id) ?: error("Printer is unavailable")
+        val target = resolve(profile.id) ?: error(context.getString(R.string.service_printer_unavailable))
         check(target.profile.scheduleTarget() == profile.scheduleTarget())
         return api.files(target.profile, target.key)
     }
 
     suspend fun refreshMaintenance(profile: PrinterProfile, markDone: Boolean = false) {
-        val target = resolve(profile.id) ?: error("Printer is unavailable")
+        val target = resolve(profile.id) ?: error(context.getString(R.string.service_printer_unavailable))
         val fingerprint = profile.scheduleTarget()
         check(target.profile.driver == DriverType.MOONRAKER && target.profile.scheduleTarget() == fingerprint)
         val at = System.currentTimeMillis()

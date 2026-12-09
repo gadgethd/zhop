@@ -17,7 +17,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.OutputPin
 
 @Composable
@@ -33,16 +35,16 @@ internal fun TemperatureControl(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(
-                if (value <= 0f) "${current.toInt()}° · Off" else "${current.toInt()}° · target ${value.toInt()}°",
+                if (value <= 0f) stringResource(R.string.printer_temp_off, current.toInt()) else stringResource(R.string.printer_temp_target, current.toInt(), value.toInt()),
                 style = MaterialTheme.typography.labelMedium,
             )
         }
         Slider(value = value, onValueChange = { value = it }, valueRange = 0f..max)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { value = 0f }) { Text("Off") }
-            TextButton(onClick = { value = (value - 5f).coerceAtLeast(0f) }) { Text("−5") }
-            TextButton(onClick = { value = (value + 5f).coerceAtMost(max) }) { Text("+5") }
-            Button(onClick = { onSet(value.toInt()) }) { Text("Set") }
+            TextButton(onClick = { value = 0f }) { Text(stringResource(R.string.common_off)) }
+            TextButton(onClick = { value = (value - 5f).coerceAtLeast(0f) }) { Text(stringResource(R.string.printer_temp_minus_five)) }
+            TextButton(onClick = { value = (value + 5f).coerceAtMost(max) }) { Text(stringResource(R.string.printer_temp_plus_five)) }
+            Button(onClick = { onSet(value.toInt()) }) { Text(stringResource(R.string.common_set)) }
         }
     }
 }
@@ -52,12 +54,12 @@ internal fun SpeedControl(initial: Int, onSet: (Int) -> Unit) {
     var value by remember(initial) { mutableFloatStateOf(initial.toFloat().coerceIn(50f, 200f)) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Speed factor", style = MaterialTheme.typography.bodyMedium)
-            Text("${value.toInt()}%", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.printer_speed_factor), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.printer_percent, value.toInt()), style = MaterialTheme.typography.labelMedium)
         }
         Slider(value = value, onValueChange = { value = it }, valueRange = 50f..200f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(onClick = { onSet(value.toInt()) }) { Text("Set speed") }
+            Button(onClick = { onSet(value.toInt()) }) { Text(stringResource(R.string.printer_set_speed)) }
         }
     }
 }
@@ -67,13 +69,13 @@ internal fun FanControl(initial: Int, onSet: (Int) -> Unit) {
     var value by remember(initial) { mutableFloatStateOf(initial.toFloat().coerceIn(0f, 100f)) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Part cooling fan", style = MaterialTheme.typography.bodyMedium)
-            Text("${value.toInt()}%", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.printer_part_cooling_fan), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.printer_percent, value.toInt()), style = MaterialTheme.typography.labelMedium)
         }
         Slider(value = value, onValueChange = { value = it }, valueRange = 0f..100f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { value = 0f }) { Text("Off") }
-            Button(onClick = { onSet(value.toInt()) }) { Text("Set fan") }
+            TextButton(onClick = { value = 0f }) { Text(stringResource(R.string.common_off)) }
+            Button(onClick = { onSet(value.toInt()) }) { Text(stringResource(R.string.printer_set_fan)) }
         }
     }
 }
@@ -84,16 +86,16 @@ internal fun PinControl(pin: OutputPin, onSet: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(pin.label.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
-            Text("${(value * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.printer_percent, (value * 100).toInt()), style = MaterialTheme.typography.labelMedium)
         }
         if (pin.pwm) {
             Slider(value = value, onValueChange = { value = it }, valueRange = pin.minValue..pin.maxValue)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { value = 0f; onSet(0f) }) { Text("Off") }
-            TextButton(onClick = { value = 1f; onSet(1f) }) { Text("On") }
+            TextButton(onClick = { value = 0f; onSet(0f) }) { Text(stringResource(R.string.common_off)) }
+            TextButton(onClick = { value = 1f; onSet(1f) }) { Text(stringResource(R.string.common_on)) }
             if (pin.pwm) {
-                Button(onClick = { onSet(value) }) { Text("Set") }
+                Button(onClick = { onSet(value) }) { Text(stringResource(R.string.common_set)) }
             }
         }
     }
@@ -110,28 +112,28 @@ internal fun JogControls(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1f, 10f, 50f).forEach {
-                FilterChip(selected = step == it, onClick = { step = it }, label = { Text("${it.toInt()} mm") })
+                FilterChip(selected = step == it, onClick = { step = it }, label = { Text(stringResource(R.string.printer_step_mm, it.toInt())) })
             }
         }
         if (!enabled) {
             Text(
-                "Pause the print before moving the toolhead.",
+                stringResource(R.string.printer_jog_paused_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = enabled, onClick = { onJog("X", -step) }) { Text("X−") }
-            OutlinedButton(enabled = enabled, onClick = { onJog("X", step) }) { Text("X+") }
-            OutlinedButton(enabled = enabled, onClick = { onJog("Y", -step) }) { Text("Y−") }
-            OutlinedButton(enabled = enabled, onClick = { onJog("Y", step) }) { Text("Y+") }
+            OutlinedButton(enabled = enabled, onClick = { onJog("X", -step) }) { Text(stringResource(R.string.printer_jog_x_minus)) }
+            OutlinedButton(enabled = enabled, onClick = { onJog("X", step) }) { Text(stringResource(R.string.printer_jog_x_plus)) }
+            OutlinedButton(enabled = enabled, onClick = { onJog("Y", -step) }) { Text(stringResource(R.string.printer_jog_y_minus)) }
+            OutlinedButton(enabled = enabled, onClick = { onJog("Y", step) }) { Text(stringResource(R.string.printer_jog_y_plus)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = enabled, onClick = { onJog("Z", -step) }) { Text("Z−") }
-            OutlinedButton(enabled = enabled, onClick = { onJog("Z", step) }) { Text("Z+") }
+            OutlinedButton(enabled = enabled, onClick = { onJog("Z", -step) }) { Text(stringResource(R.string.printer_jog_z_minus)) }
+            OutlinedButton(enabled = enabled, onClick = { onJog("Z", step) }) { Text(stringResource(R.string.printer_jog_z_plus)) }
             if (canExtrude) {
-                OutlinedButton(enabled = enabled, onClick = { onExtrude(-step) }) { Text("Retract") }
-                OutlinedButton(enabled = enabled, onClick = { onExtrude(step) }) { Text("Extrude") }
+                OutlinedButton(enabled = enabled, onClick = { onExtrude(-step) }) { Text(stringResource(R.string.printer_retract)) }
+                OutlinedButton(enabled = enabled, onClick = { onExtrude(step) }) { Text(stringResource(R.string.printer_extrude)) }
             }
         }
     }

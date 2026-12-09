@@ -28,10 +28,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.BedMesh
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 
@@ -41,11 +43,11 @@ fun BedMeshCard(
     loading: Boolean,
     onRefresh: () -> Unit,
 ) {
-    SectionCard("Bed mesh") {
+    SectionCard(stringResource(R.string.printer_bed_mesh)) {
         when {
             loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             bedMesh == null -> Text(
-                "Bed mesh unavailable — the printer did not return bed_mesh data.",
+                stringResource(R.string.printer_bed_mesh_unavailable),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -59,19 +61,19 @@ fun BedMeshCard(
 private fun EmptyMesh(bedMesh: BedMesh, onRefresh: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            bedMesh.profileName?.let { "Profile: $it" } ?: "No bed mesh loaded",
+            bedMesh.profileName?.let { stringResource(R.string.printer_bed_mesh_profile, it) } ?: stringResource(R.string.printer_no_bed_mesh),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
             if (bedMesh.profiles.isEmpty()) {
-                "No saved mesh. Run a bed mesh on the printer, then refresh."
+                stringResource(R.string.printer_no_saved_mesh)
             } else {
-                "Saved profiles: ${bedMesh.profiles.joinToString()}"
+                stringResource(R.string.printer_saved_profiles, bedMesh.profiles.joinToString())
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = onRefresh) { Text("Refresh") }
+        TextButton(onClick = onRefresh) { Text(stringResource(R.string.common_refresh)) }
     }
 }
 
@@ -93,7 +95,7 @@ private fun MeshHeatmap(bedMesh: BedMesh) {
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            bedMesh.profileName?.let { "Profile: $it" } ?: "Live mesh",
+            bedMesh.profileName?.let { stringResource(R.string.printer_bed_mesh_profile, it) } ?: stringResource(R.string.printer_live_mesh),
             style = MaterialTheme.typography.bodyMedium,
         )
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -144,29 +146,35 @@ private fun MeshHeatmap(bedMesh: BedMesh) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                "Low ${"%.3f".format(low)} mm",
+                stringResource(R.string.printer_mesh_low, "%.3f".format(low)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "High ${"%.3f".format(high)} mm",
+                stringResource(R.string.printer_mesh_high, "%.3f".format(high)),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
             if (meshWidth > 0f && meshHeight > 0f) {
-                "${"%.0f".format(meshWidth)} × ${"%.0f".format(meshHeight)} mm · " +
-                    "$cols × ${matrix.size} points · ${"%.3f".format(high - low)} mm spread"
+                stringResource(
+                    R.string.printer_mesh_dimensions,
+                    "%.0f".format(meshWidth),
+                    "%.0f".format(meshHeight),
+                    cols,
+                    matrix.size,
+                    "%.3f".format(high - low),
+                )
             } else {
-                "$cols × ${matrix.size} points · ${"%.3f".format(high - low)} mm spread"
+                stringResource(R.string.printer_mesh_points, cols, matrix.size, "%.3f".format(high - low))
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (bedMesh.profiles.isNotEmpty()) {
             Text(
-                "Saved profiles: ${bedMesh.profiles.joinToString()}",
+                stringResource(R.string.printer_saved_profiles, bedMesh.profiles.joinToString()),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -35,6 +36,7 @@ import androidx.glance.layout.padding
 import androidx.glance.layout.width
 import androidx.glance.text.Text
 import androidx.glance.unit.ColorProvider
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import kotlinx.coroutines.flow.flowOf
@@ -56,10 +58,29 @@ class PrinterWidget : GlanceAppWidget() {
             }
             val profiles by catalog.collectAsState(initial = null)
             when (val binding = state.binding(selectedId, profiles)) {
-                is PrinterBinding.Bound -> SinglePrinterContent(binding.printer, state)
-                PrinterBinding.Choose -> PrinterMessageCard("Choose a printer", "Tap to configure", "PRINTER", configure)
-                PrinterBinding.Waiting -> PrinterMessageCard("Waiting for printer data", "Tap to configure", "PRINTER", configure)
-                PrinterBinding.Unavailable -> PrinterMessageCard("Printer unavailable", "Tap to choose a printer", "PRINTER", configure)
+                is PrinterBinding.Bound -> SinglePrinterContent(
+                    binding.printer,
+                    state,
+                    headerLabel = context.getString(R.string.widget_label_printer),
+                )
+                PrinterBinding.Choose -> PrinterMessageCard(
+                    context.getString(R.string.widget_choose_a_printer),
+                    context.getString(R.string.widget_tap_to_configure),
+                    context.getString(R.string.widget_label_printer),
+                    configure,
+                )
+                PrinterBinding.Waiting -> PrinterMessageCard(
+                    context.getString(R.string.widget_waiting_for_printer_data),
+                    context.getString(R.string.widget_tap_to_configure),
+                    context.getString(R.string.widget_label_printer),
+                    configure,
+                )
+                PrinterBinding.Unavailable -> PrinterMessageCard(
+                    context.getString(R.string.widget_printer_unavailable),
+                    context.getString(R.string.widget_tap_to_choose_printer),
+                    context.getString(R.string.widget_label_printer),
+                    configure,
+                )
             }
         }
     }
@@ -77,12 +98,13 @@ class PrinterWidgetReceiver : GlanceAppWidgetReceiver() {
 internal fun SinglePrinterContent(
     printer: WidgetPrinter,
     state: WidgetPresentation,
-    headerLabel: String = "PRINTER",
+    headerLabel: String,
 ) {
+    val context = LocalContext.current
     when (printer.displayStatus) {
         WidgetStatus.STALE, WidgetStatus.CONNECTING, WidgetStatus.UNKNOWN,
         WidgetStatus.AUTH_ERROR, WidgetStatus.PERMISSION_DENIED, WidgetStatus.FAILED -> {
-            PrinterMessageCard(printer.displayStatus.label, printerStatusDetail(printer), printer.name)
+            PrinterMessageCard(printer.displayStatus.label, printerStatusDetail(context, printer), printer.name)
             return
         }
         else -> Unit
@@ -123,6 +145,7 @@ internal fun SinglePrinterContent(
 
 @Composable
 private fun TallOfflinePrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     val width = LocalSize.current.width
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -130,14 +153,14 @@ private fun TallOfflinePrinter(printer: WidgetPrinter, headerLabel: String) {
             Spacer(GlanceModifier.height(8.dp))
             Text(printer.name, style = heroTitleStyle(), maxLines = 2)
             Spacer(GlanceModifier.height(3.dp))
-            Text("Waiting for printer", style = metaStyle(), maxLines = 1)
+            Text(context.getString(R.string.widget_waiting_for_printer), style = metaStyle(), maxLines = 1)
             Spacer(GlanceModifier.defaultWeight())
             Column(GlanceModifier.fillMaxWidth()) {
                 MetricPair(
-                    leftLabel = "SEEN",
+                    leftLabel = context.getString(R.string.widget_seen),
                     leftValue = printer.lastSeenAt?.let(::contactTime) ?: "—",
-                    rightLabel = "RETRY",
-                    rightValue = "On",
+                    rightLabel = context.getString(R.string.widget_retry),
+                    rightValue = context.getString(R.string.common_on),
                 )
                 Spacer(GlanceModifier.height(10.dp))
                 Column(
@@ -147,16 +170,16 @@ private fun TallOfflinePrinter(printer: WidgetPrinter, headerLabel: String) {
                         .cornerRadius(12.dp)
                         .padding(horizontal = 12.dp, vertical = 11.dp),
                 ) {
-                    Text("AUTO-RETRY", style = sectionLabelStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_auto_retry), style = sectionLabelStyle(), maxLines = 1)
                     Spacer(GlanceModifier.height(4.dp))
-                    Text("Check power and network.", style = metaStyle(), maxLines = 2)
+                    Text(context.getString(R.string.widget_check_power_and_network), style = metaStyle(), maxLines = 2)
                     Spacer(GlanceModifier.height(3.dp))
-                    Text("Open Zhop to check the connection.", style = footerStyle(), maxLines = 2)
+                    Text(context.getString(R.string.widget_open_zhop_check_connection), style = footerStyle(), maxLines = 2)
                 }
             }
             Spacer(GlanceModifier.defaultWeight())
             FooterRow(
-                left = "Open Zhop",
+                left = context.getString(R.string.widget_open_zhop),
                 updated = printer.lastSeenAt,
                 showUpdated = width >= 200.dp,
             )
@@ -166,6 +189,7 @@ private fun TallOfflinePrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun IdleWidePrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     val compactLayout = LocalSize.current.width < 320.dp
     val detailWidth = if (compactLayout) 120.dp else 154.dp
     WidgetSurface {
@@ -175,25 +199,25 @@ private fun IdleWidePrinter(printer: WidgetPrinter, headerLabel: String) {
                 Spacer(GlanceModifier.height(9.dp))
                 Text(printer.name, style = if (compactLayout) titleStyle() else heroTitleStyle(), maxLines = 2)
                 Spacer(GlanceModifier.height(3.dp))
-                Text(jobLine(printer), style = metaStyle(), maxLines = 1)
+                Text(jobLine(context, printer), style = metaStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
-                FooterRow(left = "Open Zhop", updated = printer.lastSeenAt, showUpdated = !compactLayout)
+                FooterRow(left = context.getString(R.string.widget_open_zhop), updated = printer.lastSeenAt, showUpdated = !compactLayout)
             }
             Spacer(GlanceModifier.width(16.dp))
             Column(GlanceModifier.width(detailWidth).fillMaxHeight()) {
-                Text("READY", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_ready), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(7.dp))
                 Column(GlanceModifier.fillMaxWidth()) {
                     Row(modifier = GlanceModifier.fillMaxWidth()) {
-                        MetricTile("NOZZLE", printer.nozzle?.let { "$it°" } ?: "—", GlanceModifier.defaultWeight())
+                        MetricTile(context.getString(R.string.widget_nozzle), printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—", GlanceModifier.defaultWeight())
                         Spacer(GlanceModifier.width(7.dp))
-                        MetricTile("BED", printer.bed?.let { "$it°" } ?: "—", GlanceModifier.defaultWeight())
+                        MetricTile(context.getString(R.string.widget_bed), printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—", GlanceModifier.defaultWeight())
                     }
                     Spacer(GlanceModifier.height(7.dp))
-                    MetricTile("LAYER", layerLabel(printer), GlanceModifier.fillMaxWidth())
+                    MetricTile(context.getString(R.string.widget_layer), layerLabel(context, printer), GlanceModifier.fillMaxWidth())
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                Text("Open Zhop", style = footerStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_open_zhop), style = footerStyle(), maxLines = 1)
             }
         }
     }
@@ -201,6 +225,7 @@ private fun IdleWidePrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun OfflineWidePrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     val compactLayout = LocalSize.current.width < 320.dp
     val detailWidth = if (compactLayout) 120.dp else 154.dp
     WidgetSurface {
@@ -210,9 +235,9 @@ private fun OfflineWidePrinter(printer: WidgetPrinter, headerLabel: String) {
                 Spacer(GlanceModifier.height(9.dp))
                 Text(printer.name, style = if (compactLayout) titleStyle() else heroTitleStyle(), maxLines = 2)
                 Spacer(GlanceModifier.height(3.dp))
-                Text("Waiting for printer", style = metaStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_waiting_for_printer), style = metaStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
-                FooterRow(left = "Open Zhop", updated = printer.lastSeenAt, showUpdated = !compactLayout)
+                FooterRow(left = context.getString(R.string.widget_open_zhop), updated = printer.lastSeenAt, showUpdated = !compactLayout)
             }
             Spacer(GlanceModifier.width(16.dp))
             Column(
@@ -223,11 +248,11 @@ private fun OfflineWidePrinter(printer: WidgetPrinter, headerLabel: String) {
                     .cornerRadius(12.dp)
                     .padding(horizontal = 12.dp, vertical = 11.dp),
             ) {
-                Text("AUTO-RETRY", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_auto_retry), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(4.dp))
-                Text("Check power and network.", style = metaStyle(), maxLines = 3)
+                Text(context.getString(R.string.widget_check_power_and_network), style = metaStyle(), maxLines = 3)
                 Spacer(GlanceModifier.defaultWeight())
-                Text("Retry in Zhop", style = footerStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_retry_in_zhop), style = footerStyle(), maxLines = 1)
             }
         }
     }
@@ -235,6 +260,7 @@ private fun OfflineWidePrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun IdlePrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     val size = LocalSize.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp)) {
@@ -242,14 +268,14 @@ private fun IdlePrinter(printer: WidgetPrinter, headerLabel: String) {
             Spacer(GlanceModifier.height(8.dp))
             Text(printer.name, style = heroTitleStyle(), maxLines = 1)
             Spacer(GlanceModifier.height(3.dp))
-            Text(jobLine(printer), style = metaStyle(), maxLines = 1)
+            Text(jobLine(context, printer), style = metaStyle(), maxLines = 1)
             Spacer(GlanceModifier.height(11.dp))
             Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
                 MetricPair(
-                    leftLabel = "NOZZLE",
-                    leftValue = printer.nozzle?.let { "$it°" } ?: "—",
-                    rightLabel = "BED",
-                    rightValue = printer.bed?.let { "$it°" } ?: "—",
+                    leftLabel = context.getString(R.string.widget_nozzle),
+                    leftValue = printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
+                    rightLabel = context.getString(R.string.widget_bed),
+                    rightValue = printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
                 )
                 if (size.height >= 250.dp) {
                     Spacer(GlanceModifier.height(8.dp))
@@ -260,13 +286,13 @@ private fun IdlePrinter(printer: WidgetPrinter, headerLabel: String) {
                             .cornerRadius(12.dp)
                             .padding(horizontal = 11.dp, vertical = 10.dp),
                     ) {
-                        Text("NO ACTIVE JOB", style = sectionLabelStyle(), maxLines = 1)
+                        Text(context.getString(R.string.widget_no_active_job), style = sectionLabelStyle(), maxLines = 1)
                         Spacer(GlanceModifier.height(3.dp))
-                        Text("Start a print from Zhop when you're ready.", style = metaStyle(), maxLines = 2)
+                        Text(context.getString(R.string.widget_start_print_when_ready), style = metaStyle(), maxLines = 2)
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                FooterRow(left = "Open Zhop", updated = printer.lastSeenAt)
+                FooterRow(left = context.getString(R.string.widget_open_zhop), updated = printer.lastSeenAt)
             }
         }
     }
@@ -274,13 +300,14 @@ private fun IdlePrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun OfflinePrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
             PrinterHeader(printer, headerLabel)
             Spacer(GlanceModifier.height(9.dp))
             Text(printer.name, style = heroTitleStyle(), maxLines = 1)
             Spacer(GlanceModifier.height(5.dp))
-            Text("Waiting for printer", style = metaStyle(), maxLines = 1)
+            Text(context.getString(R.string.widget_waiting_for_printer), style = metaStyle(), maxLines = 1)
             Spacer(GlanceModifier.height(10.dp))
             Spacer(GlanceModifier.defaultWeight())
             Column(
@@ -290,20 +317,21 @@ private fun OfflinePrinter(printer: WidgetPrinter, headerLabel: String) {
                     .cornerRadius(12.dp)
                     .padding(horizontal = 11.dp, vertical = 9.dp),
             ) {
-                Text("AUTO-RETRY", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_auto_retry), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(4.dp))
-                Text("Check the printer's power and network.", style = metaStyle(), maxLines = 2)
+                Text(context.getString(R.string.widget_check_printer_power_network), style = metaStyle(), maxLines = 2)
             }
             Spacer(GlanceModifier.height(7.dp))
-            FooterRow(left = "Open Zhop", updated = printer.lastSeenAt)
+            FooterRow(left = context.getString(R.string.widget_open_zhop), updated = printer.lastSeenAt)
         }
     }
 }
 
 @Composable
 private fun PrinterHeader(printer: WidgetPrinter, headerLabel: String, showLabel: Boolean = true) {
+    val context = LocalContext.current
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("ZHOP", style = brandStyle())
+        Text(context.getString(R.string.widget_brand), style = brandStyle())
         if (showLabel) {
             Spacer(GlanceModifier.width(7.dp))
             Text(headerLabel, style = sectionLabelStyle(), maxLines = 1)
@@ -315,10 +343,11 @@ private fun PrinterHeader(printer: WidgetPrinter, headerLabel: String, showLabel
 
 @Composable
 private fun MicroPrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("ZHOP", style = brandStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_brand), style = brandStyle(), maxLines = 1)
                 Spacer(GlanceModifier.width(6.dp))
                 Text(headerLabel, style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.defaultWeight())
@@ -333,7 +362,7 @@ private fun MicroPrinter(printer: WidgetPrinter, headerLabel: String) {
                     maxLines = 1,
                 )
                 printer.progress?.let {
-                    Text("$it%", style = progressStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_percent, it), style = progressStyle(), maxLines = 1)
                 }
             }
         }
@@ -342,6 +371,7 @@ private fun MicroPrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun CompactPrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 11.dp)) {
             PrinterHeader(printer, headerLabel)
@@ -355,7 +385,7 @@ private fun CompactPrinter(printer: WidgetPrinter, headerLabel: String) {
                 )
                 printer.progress?.let {
                     Text(
-                        text = "$it%",
+                        text = context.getString(R.string.widget_percent, it),
                         style = progressStyle(),
                         maxLines = 1,
                     )
@@ -371,6 +401,7 @@ private fun CompactPrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun PrinterCard(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 12.dp)) {
             PrinterHeader(printer, headerLabel)
@@ -385,7 +416,7 @@ private fun PrinterCard(printer: WidgetPrinter, headerLabel: String) {
                 Spacer(GlanceModifier.width(8.dp))
                 printer.progress?.let {
                     Text(
-                        text = "$it%",
+                        text = context.getString(R.string.widget_percent, it),
                         style = heroPercentStyle(),
                         maxLines = 1,
                     )
@@ -393,21 +424,21 @@ private fun PrinterCard(printer: WidgetPrinter, headerLabel: String) {
             }
             Spacer(GlanceModifier.height(2.dp))
             Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                Text(jobLine(printer), style = metaStyle(), maxLines = 1)
+                Text(jobLine(context, printer), style = metaStyle(), maxLines = 1)
                 if (printer.displayStatus.isActive || printer.progress != null) {
                     Spacer(GlanceModifier.height(7.dp))
                     ProgressBar(printerProgress(printer), color = accentColor(printer))
                 }
                 Spacer(GlanceModifier.height(10.dp))
                 MetricPair(
-                    leftLabel = "NOZZLE",
-                    leftValue = printer.nozzle?.let { "$it°" } ?: "—",
-                    rightLabel = "BED",
-                    rightValue = printer.bed?.let { "$it°" } ?: "—",
+                    leftLabel = context.getString(R.string.widget_nozzle),
+                    leftValue = printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
+                    rightLabel = context.getString(R.string.widget_bed),
+                    rightValue = printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
                 )
                 Spacer(GlanceModifier.defaultWeight())
                 FooterRow(
-                    left = "Open Zhop",
+                    left = context.getString(R.string.widget_open_zhop),
                     updated = printer.lastSeenAt,
                 )
             }
@@ -417,6 +448,7 @@ private fun PrinterCard(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun MediumPrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
             PrinterHeader(printer, headerLabel)
@@ -429,10 +461,10 @@ private fun MediumPrinter(printer: WidgetPrinter, headerLabel: String) {
                     maxLines = 1,
                 )
                 printer.progress?.let {
-                    Text(text = "$it%", style = heroPercentStyle(), maxLines = 1)
+                    Text(text = context.getString(R.string.widget_percent, it), style = heroPercentStyle(), maxLines = 1)
                 }
             }
-            Text(jobLine(printer), style = metaStyle(), maxLines = 1)
+            Text(jobLine(context, printer), style = metaStyle(), maxLines = 1)
             if (printer.displayStatus.isActive || printer.progress != null) {
                 Spacer(GlanceModifier.height(6.dp))
                 ProgressBar(printerProgress(printer), color = accentColor(printer))
@@ -443,6 +475,7 @@ private fun MediumPrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun TallPrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     val compactLayout = LocalSize.current.width < 240.dp
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -452,41 +485,41 @@ private fun TallPrinter(printer: WidgetPrinter, headerLabel: String) {
                 Column(GlanceModifier.fillMaxWidth()) {
                     Text(printer.name, style = heroTitleStyle(), maxLines = 2)
                     Spacer(GlanceModifier.height(3.dp))
-                    Text(jobLine(printer), style = metaStyle(), maxLines = 2)
+                    Text(jobLine(context, printer), style = metaStyle(), maxLines = 2)
                     if (printer.displayStatus.isActive || printer.progress != null) {
                         Spacer(GlanceModifier.height(8.dp))
                         ProgressBar(printerProgress(printer), color = accentColor(printer))
                         printer.progress?.let {
                             Spacer(GlanceModifier.height(6.dp))
-                            Text("$it%", style = heroPercentStyle(), maxLines = 1)
+                            Text(context.getString(R.string.widget_percent, it), style = heroPercentStyle(), maxLines = 1)
                         }
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 Column(GlanceModifier.fillMaxWidth()) {
-                    Text("TEMPERATURES", style = sectionLabelStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_temperatures), style = sectionLabelStyle(), maxLines = 1)
                     Spacer(GlanceModifier.height(5.dp))
                     MetricPair(
-                        leftLabel = "NOZZLE",
-                        leftValue = printer.nozzle?.let { "$it°" } ?: "—",
-                        rightLabel = "BED",
-                        rightValue = printer.bed?.let { "$it°" } ?: "—",
+                        leftLabel = context.getString(R.string.widget_nozzle),
+                        leftValue = printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
+                        rightLabel = context.getString(R.string.widget_bed),
+                        rightValue = printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
                     )
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 Column(GlanceModifier.fillMaxWidth()) {
-                    Text("JOB", style = sectionLabelStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_job), style = sectionLabelStyle(), maxLines = 1)
                     Spacer(GlanceModifier.height(5.dp))
                     MetricPair(
-                        leftLabel = "LAYER",
-                        leftValue = layerLabel(printer),
-                        rightLabel = "LEFT",
-                        rightValue = leftLabel(printer),
+                        leftLabel = context.getString(R.string.widget_layer),
+                        leftValue = layerLabel(context, printer),
+                        rightLabel = context.getString(R.string.widget_left),
+                        rightValue = leftLabel(context, printer),
                     )
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 FooterRow(
-                    left = "Open Zhop",
+                    left = context.getString(R.string.widget_open_zhop),
                     updated = printer.lastSeenAt,
                     showUpdated = !compactLayout,
                 )
@@ -497,6 +530,7 @@ private fun TallPrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun WidePrinter(printer: WidgetPrinter, headerLabel: String) {
+    val context = LocalContext.current
     val compactLayout = LocalSize.current.width < 320.dp
     val detailWidth = if (compactLayout) 120.dp else 142.dp
     WidgetSurface {
@@ -510,7 +544,7 @@ private fun WidePrinter(printer: WidgetPrinter, headerLabel: String) {
                         style = if (compactLayout) titleStyle() else heroTitleStyle(),
                         maxLines = 1,
                     )
-                    Text(jobLine(printer), style = metaStyle(), maxLines = if (compactLayout) 2 else 1)
+                    Text(jobLine(context, printer), style = metaStyle(), maxLines = if (compactLayout) 2 else 1)
                     if (printer.displayStatus.isActive || printer.progress != null) {
                         Spacer(GlanceModifier.height(8.dp))
                         ProgressBar(printerProgress(printer), color = accentColor(printer))
@@ -518,15 +552,15 @@ private fun WidePrinter(printer: WidgetPrinter, headerLabel: String) {
                     if (!compactLayout) {
                         Spacer(GlanceModifier.height(11.dp))
                         MetricPair(
-                            leftLabel = "NOZZLE",
-                            leftValue = printer.nozzle?.let { "$it°" } ?: "—",
-                            rightLabel = "BED",
-                            rightValue = printer.bed?.let { "$it°" } ?: "—",
+                            leftLabel = context.getString(R.string.widget_nozzle),
+                            leftValue = printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
+                            rightLabel = context.getString(R.string.widget_bed),
+                            rightValue = printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—",
                         )
                     }
                     Spacer(GlanceModifier.defaultWeight())
                     FooterRow(
-                        left = "Open Zhop",
+                        left = context.getString(R.string.widget_open_zhop),
                         updated = printer.lastSeenAt,
                         showUpdated = !compactLayout,
                     )
@@ -534,27 +568,27 @@ private fun WidePrinter(printer: WidgetPrinter, headerLabel: String) {
             }
             Spacer(GlanceModifier.width(16.dp))
             Column(modifier = GlanceModifier.width(detailWidth).fillMaxHeight()) {
-                Text("JOB", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_job), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(7.dp))
                 Column(GlanceModifier.fillMaxWidth()) {
                     if (compactLayout) {
-                        MetricTile("NOZZLE", printer.nozzle?.let { "$it°" } ?: "—", GlanceModifier.fillMaxWidth())
+                        MetricTile(context.getString(R.string.widget_nozzle), printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—", GlanceModifier.fillMaxWidth())
                         Spacer(GlanceModifier.height(7.dp))
-                        MetricTile("BED", printer.bed?.let { "$it°" } ?: "—", GlanceModifier.fillMaxWidth())
+                        MetricTile(context.getString(R.string.widget_bed), printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—", GlanceModifier.fillMaxWidth())
                         Spacer(GlanceModifier.height(7.dp))
-                        MetricTile("LAYER", layerLabel(printer), GlanceModifier.fillMaxWidth())
+                        MetricTile(context.getString(R.string.widget_layer), layerLabel(context, printer), GlanceModifier.fillMaxWidth())
                     } else {
-                        MetricTile("LAYER", layerLabel(printer), GlanceModifier.fillMaxWidth())
+                        MetricTile(context.getString(R.string.widget_layer), layerLabel(context, printer), GlanceModifier.fillMaxWidth())
                         Spacer(GlanceModifier.height(7.dp))
-                        MetricTile("LEFT", leftLabel(printer), GlanceModifier.fillMaxWidth())
+                        MetricTile(context.getString(R.string.widget_left), leftLabel(context, printer), GlanceModifier.fillMaxWidth())
                         Spacer(GlanceModifier.height(7.dp))
-                        MetricTile("ELAPSED", elapsedLabel(printer), GlanceModifier.fillMaxWidth())
+                        MetricTile(context.getString(R.string.widget_elapsed), elapsedLabel(context, printer), GlanceModifier.fillMaxWidth())
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 if (!compactLayout) {
                     Text(
-                        text = jobLine(printer),
+                        text = jobLine(context, printer),
                         style = footerStyle(),
                         maxLines = 1,
                     )
@@ -566,6 +600,7 @@ private fun WidePrinter(printer: WidgetPrinter, headerLabel: String) {
 
 @Composable
 private fun LargePrinter(printer: WidgetPrinter, state: WidgetPresentation, headerLabel: String) {
+    val context = LocalContext.current
     WidgetSurface {
         Column(GlanceModifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
             PrinterHeader(printer, headerLabel)
@@ -579,7 +614,7 @@ private fun LargePrinter(printer: WidgetPrinter, state: WidgetPresentation, head
                 )
                 printer.progress?.let {
                     Text(
-                        text = "$it%",
+                        text = context.getString(R.string.widget_percent, it),
                         style = heroPercentStyle(),
                         maxLines = 1,
                     )
@@ -591,35 +626,35 @@ private fun LargePrinter(printer: WidgetPrinter, state: WidgetPresentation, head
             }
             Spacer(GlanceModifier.height(16.dp))
             Column(GlanceModifier.fillMaxWidth()) {
-                Text("TEMPERATURES", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_temperatures), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(7.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    MetricTile("NOZZLE", printer.nozzle?.let { "$it°" } ?: "—", GlanceModifier.defaultWeight())
+                    MetricTile(context.getString(R.string.widget_nozzle), printer.nozzle?.let { context.getString(R.string.widget_temperature, it) } ?: "—", GlanceModifier.defaultWeight())
                     Spacer(GlanceModifier.width(8.dp))
-                    MetricTile("BED", printer.bed?.let { "$it°" } ?: "—", GlanceModifier.defaultWeight())
+                    MetricTile(context.getString(R.string.widget_bed), printer.bed?.let { context.getString(R.string.widget_temperature, it) } ?: "—", GlanceModifier.defaultWeight())
                     Spacer(GlanceModifier.width(8.dp))
-                    MetricTile("LAYER", layerLabel(printer), GlanceModifier.defaultWeight())
+                    MetricTile(context.getString(R.string.widget_layer), layerLabel(context, printer), GlanceModifier.defaultWeight())
                 }
             }
             Spacer(GlanceModifier.height(16.dp))
             Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                Text("JOB", style = sectionLabelStyle(), maxLines = 1)
+                Text(context.getString(R.string.widget_job), style = sectionLabelStyle(), maxLines = 1)
                 Spacer(GlanceModifier.height(7.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth()) {
-                    MetricTile("ELAPSED", elapsedLabel(printer), GlanceModifier.defaultWeight())
+                    MetricTile(context.getString(R.string.widget_elapsed), elapsedLabel(context, printer), GlanceModifier.defaultWeight())
                     Spacer(GlanceModifier.width(8.dp))
-                    MetricTile("REMAINING", leftLabel(printer), GlanceModifier.defaultWeight())
+                    MetricTile(context.getString(R.string.widget_remaining), leftLabel(context, printer), GlanceModifier.defaultWeight())
                     Spacer(GlanceModifier.width(8.dp))
-                    MetricTile("FILAMENT", filamentLabel(printer), GlanceModifier.defaultWeight())
+                    MetricTile(context.getString(R.string.widget_filament), filamentLabel(context, printer), GlanceModifier.defaultWeight())
                 }
                 Spacer(GlanceModifier.height(12.dp))
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("FLEET", style = sectionLabelStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_label_fleet), style = sectionLabelStyle(), maxLines = 1)
                     Spacer(GlanceModifier.defaultWeight())
-                    Text("${state.printers.size} printers", style = metaStyle(), maxLines = 1)
+                    Text(context.getString(R.string.widget_printer_count_many, state.printers.size), style = metaStyle(), maxLines = 1)
                 }
                 Spacer(GlanceModifier.defaultWeight())
-                FooterRow(left = "Open Zhop", updated = printer.lastSeenAt)
+                FooterRow(left = context.getString(R.string.widget_open_zhop), updated = printer.lastSeenAt)
             }
         }
     }
@@ -637,40 +672,42 @@ private fun PrinterMessageCard(title: String, detail: String, header: String, ac
     }
 }
 
-private fun printerStatusDetail(printer: WidgetPrinter): String =
+private fun printerStatusDetail(context: Context, printer: WidgetPrinter): String =
     if (printer.displayStatus == WidgetStatus.STALE) {
         val status = printer.printerState.toWidgetStatus().label
-        printer.lastSeenAt?.takeIf { it > 0 }?.let { "Last known: $status · ${contactTime(it)}" }
-            ?: "Last known: $status · Time unknown"
+        printer.lastSeenAt?.takeIf { it > 0 }?.let {
+            context.getString(R.string.widget_last_known_at, status, contactTime(it))
+        } ?: context.getString(R.string.widget_last_known_time_unknown, status)
     } else {
         when (printer.displayStatus) {
-            WidgetStatus.PERMISSION_DENIED -> "Open Zhop to grant access"
-            WidgetStatus.CONNECTING -> "Waiting for printer data"
-            WidgetStatus.FAILED -> printer.fileName ?: "Open Zhop for details"
-            else -> "Open Zhop for details"
+            WidgetStatus.PERMISSION_DENIED -> context.getString(R.string.widget_open_zhop_grant_access)
+            WidgetStatus.CONNECTING -> context.getString(R.string.widget_waiting_for_printer_data)
+            WidgetStatus.FAILED -> printer.fileName ?: context.getString(R.string.widget_open_zhop_for_details)
+            else -> context.getString(R.string.widget_open_zhop_for_details)
         }
     }
 
-private fun jobLine(printer: WidgetPrinter): String = when (printer.displayStatus) {
+private fun jobLine(context: Context, printer: WidgetPrinter): String = when (printer.displayStatus) {
     WidgetStatus.PRINTING, WidgetStatus.PREPARING, WidgetStatus.PAUSED ->
         printer.fileName?.takeIf { it.isNotBlank() } ?: printer.displayStatus.label
-    WidgetStatus.IDLE -> "Ready to print"
-    WidgetStatus.OFFLINE -> "Waiting for printer"
+    WidgetStatus.IDLE -> context.getString(R.string.widget_ready_to_print)
+    WidgetStatus.OFFLINE -> context.getString(R.string.widget_waiting_for_printer)
     else -> printer.displayStatus.label
 }
 
-private fun leftLabel(printer: WidgetPrinter): String =
-    printer.remainingSeconds?.let(::durationShort) ?: "—"
+private fun leftLabel(context: Context, printer: WidgetPrinter): String =
+    printer.remainingSeconds?.let { durationShort(context, it) } ?: "—"
 
-private fun elapsedLabel(printer: WidgetPrinter): String =
-    printer.elapsedSeconds?.let(::durationShort) ?: "—"
+private fun elapsedLabel(context: Context, printer: WidgetPrinter): String =
+    printer.elapsedSeconds?.let { durationShort(context, it) } ?: "—"
 
-private fun filamentLabel(printer: WidgetPrinter): String =
-    printer.filamentGrams?.let { "${it.toInt()} g" } ?: "—"
+private fun filamentLabel(context: Context, printer: WidgetPrinter): String =
+    printer.filamentGrams?.let { context.getString(R.string.widget_filament_grams, it.toInt()) } ?: "—"
 
-private fun layerLabel(printer: WidgetPrinter): String =
+private fun layerLabel(context: Context, printer: WidgetPrinter): String =
     printer.layer?.let { layer ->
-        printer.totalLayers?.let { "$layer/$it" } ?: layer.toString()
+        printer.totalLayers?.let { context.getString(R.string.widget_layer_of_total, layer, it) }
+            ?: layer.toString()
     } ?: "—"
 
 @Composable

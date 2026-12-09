@@ -1,5 +1,6 @@
 package io.github.hermesgadget.zhop.ui.printer
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -33,10 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.model.Capability
@@ -48,13 +51,13 @@ import io.github.hermesgadget.zhop.ui.components.StateChip
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
 import kotlinx.coroutines.launch
 
-private enum class DetailTab(val title: String) {
-    OVERVIEW("Overview"),
-    CONTROLS("Controls"),
-    FILES("Files"),
-    JOBS("Jobs"),
-    MATERIALS("Materials"),
-    CONSOLE("Console"),
+private enum class DetailTab(@StringRes val titleRes: Int) {
+    OVERVIEW(R.string.printer_tab_overview),
+    CONTROLS(R.string.printer_tab_controls),
+    FILES(R.string.printer_tab_files),
+    JOBS(R.string.printer_tab_jobs),
+    MATERIALS(R.string.printer_tab_materials),
+    CONSOLE(R.string.printer_tab_console),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -64,9 +67,7 @@ internal fun PrinterDetailScreen(
     keepScreenAwake: Boolean = false,
     onBack: () -> Unit,
     fleetPrint: FleetPrintOperation,
-    viewModel: PrinterDetailViewModel = rememberAppViewModel(key = printerId) {
-        PrinterDetailViewModel(it.repository, it.fileGateway, printerId)
-    },
+    viewModel: PrinterDetailViewModel = printerDetailViewModel(printerId),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
@@ -111,11 +112,11 @@ internal fun PrinterDetailScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
                 title = {
-                    Text(profile?.name ?: "Printer", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(profile?.name ?: stringResource(R.string.printer_printer), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 actions = {
                     StateChip(snapshot, Modifier.padding(end = 8.dp))
@@ -132,11 +133,11 @@ internal fun PrinterDetailScreen(
                     }
                     refreshAction?.let { onRefresh ->
                         IconButton(onClick = onRefresh) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.common_refresh))
                         }
                     }
                     IconButton(onClick = { showSystem = true }) {
-                        Icon(Icons.Outlined.SystemUpdate, contentDescription = "System and maintenance")
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = stringResource(R.string.printer_system_and_maintenance))
                     }
                 },
             )
@@ -151,7 +152,7 @@ internal fun PrinterDetailScreen(
                         Tab(
                             selected = selectedTab == tab,
                             onClick = { selectedTabName = tab.name },
-                            text = { Text(tab.title, maxLines = 1) },
+                            text = { Text(stringResource(tab.titleRes), maxLines = 1) },
                         )
                     }
                 }
@@ -161,7 +162,7 @@ internal fun PrinterDetailScreen(
                         Tab(
                             selected = selectedTab == tab,
                             onClick = { selectedTabName = tab.name },
-                            text = { Text(tab.title, maxLines = 1, softWrap = false, fontSize = 12.sp) },
+                            text = { Text(stringResource(tab.titleRes), maxLines = 1, softWrap = false, fontSize = 12.sp) },
                         )
                     }
                 }
@@ -216,34 +217,42 @@ internal fun PrinterDetailScreen(
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
-            title = { Text("Stop this print?") },
-            text = { Text("The print will be cancelled and cannot be resumed. This cannot be undone.") },
+            title = { Text(stringResource(R.string.printer_stop_print_title)) },
+            text = { Text(stringResource(R.string.printer_stop_print_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmStop = false
                     viewModel.execute(PrinterCommand.Cancel)
-                }) { Text("Stop print") }
+                }) { Text(stringResource(R.string.printer_stop_print)) }
             },
-            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Keep printing") } },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text(stringResource(R.string.printer_keep_printing)) } },
         )
     }
 
     if (confirmEstop) {
         AlertDialog(
             onDismissRequest = { confirmEstop = false },
-            title = { Text("Emergency stop?") },
-            text = { Text("This immediately stops the machine. Only use it if something is wrong.") },
+            title = { Text(stringResource(R.string.printer_estop_title)) },
+            text = { Text(stringResource(R.string.printer_estop_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEstop = false
                     viewModel.execute(PrinterCommand.EmergencyStop)
-                }) { Text("Emergency stop") }
+                }) { Text(stringResource(R.string.printer_cmd_emergency_stop)) }
             },
-            dismissButton = { TextButton(onClick = { confirmEstop = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmEstop = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 
     if (showSystem) {
         PrinterSystemSheet(viewModel, snapshot) { showSystem = false }
+    }
+}
+
+@Composable
+private fun printerDetailViewModel(printerId: String): PrinterDetailViewModel {
+    val context = LocalContext.current.applicationContext
+    return rememberAppViewModel(key = printerId) {
+        PrinterDetailViewModel(it.repository, it.fileGateway, printerId, context.resources)
     }
 }
