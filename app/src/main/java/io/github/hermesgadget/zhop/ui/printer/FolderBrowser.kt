@@ -1,5 +1,7 @@
 package io.github.hermesgadget.zhop.ui.printer
 
+import androidx.annotation.StringRes
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.core.model.PrinterFolder
@@ -83,7 +85,7 @@ internal sealed interface UploadDestination {
             return if (relativeDirectory == null) displayName else "$relativeDirectory/$displayName"
         }
     }
-    data class Unsupported(val reason: String) : UploadDestination
+    data class Unsupported(@StringRes val reasonRes: Int) : UploadDestination
 
     companion object {
         private fun isPathSegment(name: String): Boolean =
@@ -94,13 +96,13 @@ internal sealed interface UploadDestination {
             return when (driver) {
                 DriverType.BAMBUDDY -> Library(folder.id)
                 DriverType.BAMBU_LAN -> folder.path?.takeIf { it.isNotBlank() }?.let(::Library)
-                    ?: Unsupported("This folder has no upload path.")
+                    ?: Unsupported(R.string.printer_upload_no_path)
                 // Moonraker takes a root separately and accepts a root-relative multipart filename.
                 DriverType.MOONRAKER -> folder.path?.takeIf { path ->
                     path == path.trimStart() && path.split('/').all(::isPathSegment)
                 }
                     ?.let { Library(folder = null, relativeDirectory = it) }
-                    ?: Unsupported("This folder has no upload path.")
+                    ?: Unsupported(R.string.printer_upload_no_path)
             }
         }
     }

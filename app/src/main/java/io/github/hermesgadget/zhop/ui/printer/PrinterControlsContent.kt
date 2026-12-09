@@ -39,8 +39,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PowerDevice
@@ -108,7 +110,7 @@ fun PrinterControlsContent(
         }
 
         if (Capability.SPEED in snapshot.capabilities) {
-            SectionCard("Speed") {
+            SectionCard(stringResource(R.string.printer_speed)) {
                 SpeedControl(initial = snapshot.speedPercent ?: 100) {
                     viewModel.execute(PrinterCommand.SetSpeedPercent(it))
                 }
@@ -116,7 +118,7 @@ fun PrinterControlsContent(
         }
 
         if (Capability.FANS in snapshot.capabilities && snapshot.fanPercent != null) {
-            SectionCard("Part cooling") {
+            SectionCard(stringResource(R.string.printer_part_cooling)) {
                 FanControl(initial = snapshot.fanPercent) {
                     viewModel.execute(PrinterCommand.SetFanPercent(it))
                 }
@@ -124,11 +126,11 @@ fun PrinterControlsContent(
         }
 
         if (loadingPins && pins.isEmpty()) {
-            SectionCard("Outputs") {
+            SectionCard(stringResource(R.string.printer_outputs)) {
                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             }
         } else if (pins.isNotEmpty()) {
-            SectionCard("Outputs") {
+            SectionCard(stringResource(R.string.printer_outputs)) {
                 pins.forEach { pin ->
                     PinControl(pin = pin, onSet = { viewModel.setPin(pin, it) })
                 }
@@ -136,11 +138,11 @@ fun PrinterControlsContent(
         }
 
         if (loadingPower && powerDevices.isEmpty()) {
-            SectionCard("Power") {
+            SectionCard(stringResource(R.string.printer_power)) {
                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
             }
         } else if (powerDevices.isNotEmpty()) {
-            SectionCard("Power") {
+            SectionCard(stringResource(R.string.printer_power)) {
                 powerDevices.forEach { device ->
                     PowerRow(device, snapshot.state, onToggle = { pendingPower = device to it })
                 }
@@ -148,7 +150,7 @@ fun PrinterControlsContent(
         }
 
         if (Capability.JOG in snapshot.capabilities) {
-            SectionCard("Movement") {
+            SectionCard(stringResource(R.string.printer_movement)) {
                 JogControls(
                     canExtrude = Capability.EXTRUDE in snapshot.capabilities,
                     enabled = snapshot.state != PrinterState.PRINTING && snapshot.state != PrinterState.PREPARING,
@@ -159,9 +161,9 @@ fun PrinterControlsContent(
         }
 
         if (snapshot.objects.isNotEmpty()) {
-            SectionCard("Objects") {
+            SectionCard(stringResource(R.string.printer_objects)) {
                 Text(
-                    "Exclude an object to skip it for the rest of this print.",
+                    stringResource(R.string.printer_objects_hint),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -179,7 +181,7 @@ fun PrinterControlsContent(
                         TextButton(
                             enabled = !obj.excluded,
                             onClick = { viewModel.excludeObject(obj.name) },
-                        ) { Text(if (obj.excluded) "Excluded" else "Exclude") }
+                        ) { Text(if (obj.excluded) stringResource(R.string.printer_excluded) else stringResource(R.string.printer_exclude)) }
                     }
                 }
             }
@@ -200,11 +202,11 @@ fun PrinterControlsContent(
     pendingPower?.let { (device, on) ->
         AlertDialog(
             onDismissRequest = { pendingPower = null },
-            title = { Text(if (on) "Turn on ${device.label}?" else "Turn off ${device.label}?") },
+            title = { Text(if (on) stringResource(R.string.printer_power_on_title, device.label) else stringResource(R.string.printer_power_off_title, device.label)) },
             text = {
                 Text(
-                    if (on) "The printer's power device will be switched on."
-                    else "The printer's power device will be switched off. A print in progress would stop.",
+                    if (on) stringResource(R.string.printer_power_on_body)
+                    else stringResource(R.string.printer_power_off_body),
                 )
             },
             confirmButton = {
@@ -213,12 +215,12 @@ fun PrinterControlsContent(
                     viewModel.setPower(device, on)
                 }) {
                     Text(
-                        if (on) "Turn on" else "Turn off",
+                        if (on) stringResource(R.string.printer_turn_on) else stringResource(R.string.printer_turn_off),
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                     )
                 }
             },
-            dismissButton = { TextButton(onClick = { pendingPower = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingPower = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
@@ -232,7 +234,7 @@ private fun QuickActions(
     onEstop: () -> Unit,
     onMacros: () -> Unit,
 ) {
-    SectionCard("Quick actions") {
+    SectionCard(stringResource(R.string.printer_quick_actions)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -251,7 +253,7 @@ private fun QuickActions(
                         contentDescription = null,
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(if (snapshot.state == PrinterState.PRINTING) "Pause" else "Resume")
+                    Text(if (snapshot.state == PrinterState.PRINTING) stringResource(R.string.common_pause) else stringResource(R.string.common_resume))
                 }
             }
             val motionLocked = snapshot.state == PrinterState.PRINTING || snapshot.state == PrinterState.PREPARING
@@ -259,28 +261,28 @@ private fun QuickActions(
                 OutlinedButton(enabled = !motionLocked, onClick = { onCommand(PrinterCommand.Home) }) {
                     Icon(Icons.Outlined.Home, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Home")
+                    Text(stringResource(R.string.printer_cmd_home))
                 }
             }
             snapshot.lightOn?.let { on ->
                 OutlinedButton(onClick = { onCommand(PrinterCommand.SetLight(!on)) }) {
                     Icon(Icons.Outlined.Lightbulb, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (on) "Light off" else "Light on")
+                    Text(if (on) stringResource(R.string.printer_light_off) else stringResource(R.string.printer_light_on))
                 }
             }
             if (Capability.MACROS in snapshot.capabilities) {
                 OutlinedButton(onClick = onMacros) {
                     Icon(Icons.Outlined.Terminal, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Macros")
+                    Text(stringResource(R.string.printer_macros))
                 }
             }
             if (Capability.CANCEL in snapshot.capabilities && active) {
                 OutlinedButton(onClick = onStop) {
                     Icon(Icons.Outlined.Stop, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Stop")
+                    Text(stringResource(R.string.common_stop))
                 }
             }
             if (Capability.EMERGENCY_STOP in snapshot.capabilities) {
@@ -291,7 +293,7 @@ private fun QuickActions(
                 ) {
                     Icon(Icons.Outlined.PowerSettingsNew, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("E-stop")
+                    Text(stringResource(R.string.printer_estop_button))
                 }
             }
         }
@@ -309,15 +311,15 @@ private fun TemperatureSection(
     var managingPresets by remember { mutableStateOf(false) }
     var shownPresets by remember(customPresets) { mutableStateOf(customPresets) }
 
-    SectionCard("Temperatures") {
+    SectionCard(stringResource(R.string.printer_temperatures)) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Presets", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.printer_presets), style = MaterialTheme.typography.labelLarge)
             TextButton(onClick = { managingPresets = true }) {
-                Text(if (shownPresets.isEmpty()) "Add preset" else "Manage")
+                Text(if (shownPresets.isEmpty()) stringResource(R.string.printer_add_preset) else stringResource(R.string.printer_manage))
             }
         }
         FlowRow(
@@ -328,13 +330,13 @@ private fun TemperatureSection(
                 FilterChip(
                     selected = false,
                     onClick = { preset.toStartCommands().forEach(onCommand) },
-                    label = { Text("${preset.name} ${preset.nozzle}/${preset.bed}") },
+                    label = { Text(stringResource(R.string.printer_preset_summary, preset.name, preset.nozzle, preset.bed)) },
                 )
             }
         }
         if (shownPresets.isEmpty()) {
             Text(
-                "Add a preset for filament or temperatures you use often.",
+                stringResource(R.string.printer_presets_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -378,13 +380,13 @@ private fun PowerRow(device: PowerDevice, state: PrinterState, onToggle: (Boolea
         Column(Modifier.weight(1f)) {
             Text(device.label.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium)
             Text(
-                if (locked) "Locked while printing" else if (device.on) "On" else "Off",
+                if (locked) stringResource(R.string.printer_locked_while_printing) else if (device.on) stringResource(R.string.common_on) else stringResource(R.string.common_off),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         TextButton(enabled = !locked, onClick = { onToggle(!device.on) }) {
-            Text(if (device.on) "Turn off" else "Turn on")
+            Text(if (device.on) stringResource(R.string.printer_turn_off) else stringResource(R.string.printer_turn_on))
         }
     }
 }

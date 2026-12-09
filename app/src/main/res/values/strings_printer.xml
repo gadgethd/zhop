@@ -1,0 +1,440 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Printer detail: console command labels. -->
+    <string name="printer_cmd_home">Home</string>
+    <string name="printer_cmd_emergency_stop">Emergency stop</string>
+    <string name="printer_cmd_set_nozzle">Nozzle %1$d°C</string>
+    <string name="printer_cmd_set_bed">Bed %1$d°C</string>
+    <string name="printer_cmd_set_fan">Fan %1$d%%</string>
+    <string name="printer_cmd_set_speed">Speed %1$d%%</string>
+    <string name="printer_cmd_jog">Jog %1$s %2$smm</string>
+    <string name="printer_cmd_extrude">Extrude %1$smm</string>
+    <string name="printer_cmd_run_macro">Macro %1$s</string>
+    <string name="printer_cmd_run_gcode">G-code</string>
+    <string name="printer_cmd_set_pin">Set %1$s</string>
+    <string name="printer_cmd_load_tray">Load tray %1$d</string>
+    <string name="printer_cmd_start_file">Start %1$s</string>
+    <string name="printer_light_on">Light on</string>
+    <string name="printer_light_off">Light off</string>
+
+    <!-- Printer detail: Klipper config sheet. -->
+    <string name="printer_klipper_config">Klipper config</string>
+    <string name="printer_config_empty">No configuration reported.</string>
+
+    <!-- Printer detail: G-code console. -->
+    <string name="printer_console_title">G-code console</string>
+    <string name="printer_console_input_label">G-code or macro</string>
+    <string name="printer_console_send">Send</string>
+    <string name="printer_console_empty">No output yet. Commands you send and their acknowledgements appear here.</string>
+
+    <!-- Printer detail: system sheet. -->
+    <string name="printer_system_title">System</string>
+    <string name="printer_updates_title">Updates</string>
+    <string name="printer_updates_empty">No update information</string>
+    <string name="printer_update_available">Update</string>
+    <string name="printer_update_current">Current</string>
+    <string name="printer_maintenance_title">Maintenance</string>
+    <string name="printer_maintenance_empty">No maintenance schedule reported</string>
+    <string name="printer_maintenance_due">Due</string>
+    <string name="printer_maintenance_soon">Soon</string>
+    <string name="printer_maintenance_mark_done">Mark done</string>
+    <string name="printer_view_klipper_config">View Klipper config</string>
+
+    <!-- Printer detail: local maintenance card. -->
+    <string name="printer_local_maintenance">Local maintenance</string>
+    <string name="printer_local_maintenance_body">Counts completed jobs in the printer’s retained history. Service records stay on this phone.</string>
+    <string name="printer_maintenance_refresh_failed">Could not refresh printer history.</string>
+    <string name="printer_maintenance_totals">%1$d completed prints · %2$s print hours</string>
+    <string name="printer_maintenance_last_refreshed">Last refreshed %1$s</string>
+    <string name="printer_maintenance_history_shrank">Printer history shrank. The reminder is unknown until you record the next service.</string>
+    <string name="printer_maintenance_service_due">Service due</string>
+    <string name="printer_maintenance_service_not_due">Service not due</string>
+    <string name="printer_maintenance_no_reminder">No reminder set</string>
+    <string name="printer_maintenance_last_known">Last known: %1$s</string>
+    <string name="printer_maintenance_since_service">Since service: %1$s prints · %2$s print hours</string>
+    <string name="printer_maintenance_no_usage">No usage available yet.</string>
+    <string name="printer_maintenance_prints_count">%1$d prints</string>
+    <string name="printer_maintenance_print_hours">%1$s print hours</string>
+    <string name="printer_maintenance_remind_after">Remind after %1$s</string>
+    <string name="printer_maintenance_or">" or "</string>
+    <string name="printer_maintenance_set_reminder">Set reminder</string>
+    <string name="printer_maintenance_refresh_usage">Refresh usage</string>
+    <string name="printer_maintenance_service_history">Service history</string>
+    <string name="printer_maintenance_reminder_title">Maintenance reminder</string>
+    <string name="printer_maintenance_reminder_body">Enter either limit or both. Leave both blank to clear the reminder.</string>
+    <string name="printer_maintenance_completed_prints">Completed prints</string>
+    <string name="printer_maintenance_print_hours_label">Print hours</string>
+    <string name="printer_maintenance_save_failed">Could not save the reminder.</string>
+    <string name="printer_maintenance_record_title">Record maintenance for %1$s?</string>
+    <string name="printer_maintenance_record_body">Confirm that you completed the service. This logs today’s usage and resets the reminder. It won’t send a command to the printer.</string>
+    <string name="printer_maintenance_record_failed">Could not record service without a fresh usage reading.</string>
+    <string name="printer_maintenance_record_service">Record service</string>
+    <string name="printer_maintenance_history_row">%1$s · %2$d prints · %3$s print hours</string>
+
+    <!-- Printer detail: materials and AMS. -->
+    <string name="printer_ams_none_title">No AMS detected</string>
+    <string name="printer_ams_none_body">This printer reports no AMS or external filament unit.</string>
+    <string name="printer_spoolman">Spoolman</string>
+    <string name="printer_spoolman_disconnected">Spoolman is enabled but not connected.</string>
+    <string name="printer_spoolman_empty">No spools reported.</string>
+    <string name="printer_filament_grams">%1$.0f g</string>
+    <string name="printer_filament_grams_short">%1$.1f g</string>
+    <string name="printer_humidity">Humidity %1$d%%</string>
+    <string name="printer_temperature_celsius">%1$d°C</string>
+    <string name="printer_tray_empty">Empty</string>
+    <string name="printer_tray_remaining">%1$d%% remaining</string>
+    <string name="printer_tray_remaining_unknown">Remaining unknown</string>
+    <string name="printer_load">Load</string>
+    <string name="printer_external_spool">External spool</string>
+    <string name="printer_ams_name">AMS %1$d</string>
+
+    <!-- Printer detail: files and uploads. -->
+    <string name="printer_upload_no_path">This folder has no upload path.</string>
+
+    <!-- Printer detail: file preview and G-code viewer. -->
+    <string name="printer_close_preview">Close preview</string>
+    <string name="printer_preview_none_title">No preview image</string>
+    <string name="printer_preview_none_body">This file has no plate PNG preview available yet.</string>
+    <string name="printer_preview_page">%1$d / %2$d</string>
+    <string name="printer_gcode_stats">%1$d layers · %2$d moves</string>
+    <string name="printer_gcode_stats_truncated">%1$d layers · %2$d moves · truncated</string>
+    <string name="printer_gcode_layer">Layer %1$d of %2$d</string>
+    <string name="printer_gcode_layer_hint">Showing this layer in full colour; lower layers are faded</string>
+
+    <!-- Printer detail: manual controls. -->
+    <string name="printer_temp_off">%1$d° · Off</string>
+    <string name="printer_temp_target">%1$d° · target %2$d°</string>
+    <string name="printer_temp_minus_five">−5</string>
+    <string name="printer_temp_plus_five">+5</string>
+    <string name="printer_speed_factor">Speed factor</string>
+    <string name="printer_percent">%1$d%%</string>
+    <string name="printer_set_speed">Set speed</string>
+    <string name="printer_part_cooling_fan">Part cooling fan</string>
+    <string name="printer_set_fan">Set fan</string>
+    <string name="printer_jog_paused_hint">Pause the print before moving the toolhead.</string>
+    <string name="printer_step_mm">%1$d mm</string>
+    <string name="printer_jog_x_minus">X−</string>
+    <string name="printer_jog_x_plus">X+</string>
+    <string name="printer_jog_y_minus">Y−</string>
+    <string name="printer_jog_y_plus">Y+</string>
+    <string name="printer_jog_z_minus">Z−</string>
+    <string name="printer_jog_z_plus">Z+</string>
+    <string name="printer_retract">Retract</string>
+    <string name="printer_extrude">Extrude</string>
+
+    <!-- Printer detail: fleet print operation. -->
+    <string name="printer_fleet_local_access_off">Local network access is off.</string>
+    <string name="printer_fleet_no_confirmation">No start confirmation was received.</string>
+
+    <!-- Printer detail: file action dialogs. -->
+    <string name="printer_delete_named_title">Delete %1$s?</string>
+    <string name="printer_delete_file_body">This removes the file from the printer. It cannot be undone.</string>
+    <string name="printer_rename_title">Rename %1$s</string>
+    <string name="printer_new_name">New name</string>
+    <string name="printer_move_title">Move %1$s</string>
+    <string name="printer_move_files_title">Move %1$d files</string>
+    <string name="printer_choose_folder">Choose a destination folder</string>
+    <string name="printer_root_gcodes">Root (gcodes)</string>
+    <string name="printer_no_subfolders">No subfolders here — use Root or create a folder first.</string>
+    <string name="printer_new_folder">New folder</string>
+    <string name="printer_folder_name">Folder name</string>
+    <string name="printer_create">Create</string>
+    <string name="printer_delete_files_title">Delete %1$d files?</string>
+    <string name="printer_delete_files_body">This cannot be undone.</string>
+
+    <!-- Printer detail: print readiness and diagnostics. -->
+    <string name="printer_readiness_checking">Checking print readiness…</string>
+    <string name="printer_readiness_ready">Ready based on available data</string>
+    <string name="printer_readiness_warning">Check before starting</string>
+    <string name="printer_readiness_blocked">Cannot start</string>
+    <string name="printer_readiness_unknown">Readiness could not be verified</string>
+    <string name="printer_readiness_filament">Filament: %1$s</string>
+    <string name="printer_readiness_nozzle_size">Nozzle size: %1$s mm</string>
+    <string name="printer_readiness_nozzle_temps">Nozzle: %1$s °C</string>
+    <string name="printer_readiness_bed">Bed: %1$s °C</string>
+    <string name="printer_readiness_filament_grams">Estimated filament: %1$s g</string>
+    <string name="printer_readiness_layers">Layers: %1$s</string>
+    <string name="printer_diagnostics_hide">Hide printer diagnostics</string>
+    <string name="printer_diagnostics_show">Show printer diagnostics (%1$d)</string>
+    <string name="printer_diagnostic_code">Code: %1$s</string>
+    <string name="printer_diagnostic_loading">Loading offline explanations…</string>
+    <string name="printer_diagnostic_no_entry">No catalog entry for this code.</string>
+    <string name="printer_error_code_clip_label">Printer error code</string>
+    <string name="printer_diagnostic_copy_code">Copy code %1$s</string>
+
+    <!-- Printer detail: view-model messages for previews, uploads and batch actions. -->
+    <string name="printer_gcode_too_large">This file is too large to preview on the phone.</string>
+    <string name="printer_gcode_download_failed">Could not download this G-code file.</string>
+    <string name="printer_gcode_no_plate">No G-code plate was found in this 3MF archive.</string>
+    <string name="printer_gcode_no_moves">No extruding moves were found in this file.</string>
+    <string name="printer_upload_read_failed">Could not read that file, or it is larger than 200 MB.</string>
+    <string name="printer_upload_invalid_name">That document does not have a valid file name.</string>
+    <string name="printer_download_failed">Could not download %1$s.</string>
+    <string name="printer_save_failed">Could not save %1$s.</string>
+    <string name="printer_batch_deleted_partial">Deleted %1$d of %2$d; %3$s</string>
+    <string name="printer_batch_moved_partial">Moved %1$d of %2$d; %3$s</string>
+    <plurals name="printer_batch_deleted">
+        <item quantity="one">Deleted %1$d file</item>
+        <item quantity="other">Deleted %1$d files</item>
+    </plurals>
+    <plurals name="printer_batch_moved">
+        <item quantity="one">Moved %1$d file</item>
+        <item quantity="other">Moved %1$d files</item>
+    </plurals>
+
+    <!-- Printer detail: overview. -->
+    <string name="printer_printer">Printer</string>
+    <string name="printer_camera_description">%1$s camera</string>
+    <string name="printer_now_printing">Now printing</string>
+    <string name="printer_last_print">Last print</string>
+    <string name="printer_current_job">Current job</string>
+    <string name="printer_no_active_job">No active job</string>
+    <string name="printer_printer_offline">Printer offline</string>
+    <string name="printer_elapsed">%1$s elapsed</string>
+    <string name="printer_eta_left">%1$s left</string>
+    <string name="printer_estimating">Estimating</string>
+    <string name="printer_completed">Completed</string>
+    <string name="printer_printed_in">Printed in %1$s</string>
+    <string name="printer_job_layer">Layer %1$d/%2$d</string>
+    <string name="printer_filament_grams_label">Filament %1$s g</string>
+    <string name="printer_filament_meters">Filament %1$s m</string>
+    <string name="printer_temperatures">Temperatures</string>
+    <string name="printer_no_temperature_data">No temperature data</string>
+    <string name="printer_temp_arrow">%1$d° → %2$d°</string>
+    <string name="printer_temp_degrees">%1$d°</string>
+    <string name="printer_machine">Machine</string>
+    <string name="printer_connection">Connection</string>
+    <string name="printer_online">Online</string>
+    <string name="printer_offline">Offline</string>
+    <string name="printer_state">State</string>
+    <string name="printer_speed">Speed</string>
+    <string name="printer_fan">Fan</string>
+    <string name="printer_chamber_light">Chamber light</string>
+    <string name="printer_last_update">Last update</string>
+    <string name="printer_alerts">Alerts</string>
+    <string name="printer_state_auth_failed">Authentication failed</string>
+    <string name="printer_state_idle">Idle</string>
+    <string name="printer_state_preparing">Preparing</string>
+    <string name="printer_state_printing">Printing</string>
+    <string name="printer_state_paused">Paused</string>
+    <string name="printer_state_finished">Finished</string>
+    <string name="printer_state_failed">Failed</string>
+
+    <!-- Printer detail: scheduled prints. -->
+    <string name="printer_scheduled_prints">Scheduled prints</string>
+    <string name="printer_schedule_body">Approximate starts from this phone. Keep it connected to the printer’s network.</string>
+    <string name="printer_schedule_off">Scheduled printing is off.</string>
+    <string name="printer_schedule_settings">Schedule settings</string>
+    <string name="printer_schedule_a_print">Schedule a print</string>
+    <string name="printer_schedule_status_scheduled">Scheduled</string>
+    <string name="printer_waiting">Waiting</string>
+    <string name="printer_schedule_status_started">Start accepted by printer queue</string>
+    <string name="printer_schedule_status_failed">Failed</string>
+    <string name="printer_schedule_status_cancelled">Cancelled</string>
+    <string name="printer_schedule_status_unconfirmed">Start unconfirmed</string>
+    <string name="printer_schedule_line">%1$s · %2$s</string>
+    <string name="printer_cancel_schedule">Cancel schedule</string>
+    <string name="printer_schedule_settings_save_failed">Could not save schedule settings.</string>
+    <string name="printer_schedule_save_failed">Could not save the schedule. Check the time and try again.</string>
+    <string name="printer_cancel_schedule_title">Cancel this schedule?</string>
+    <string name="printer_cancel_schedule_body">Cancelling %1$s here won’t stop an active print or remove a job already sent to the printer.</string>
+    <string name="printer_cancel_schedule_failed">This schedule can no longer be cancelled. Check the printer’s queue.</string>
+    <string name="printer_keep_schedule">Keep schedule</string>
+    <string name="printer_allow_scheduled_starts">Allow scheduled starts</string>
+    <string name="printer_schedule_disable_hint">Turning this off cancels pending schedules on this phone.</string>
+    <string name="printer_schedule_offpeak_hint">Optional off-peak hours (24-hour time). Leave both fields blank to turn off the window. Changes affect new or edited schedules.</string>
+    <string name="printer_offpeak_start">Off-peak start (HH:mm)</string>
+    <string name="printer_offpeak_end">Off-peak end (HH:mm)</string>
+    <string name="printer_choose_print_file">Choose a print file</string>
+    <string name="printer_load_files_failed">Could not load files from the printer server.</string>
+    <string name="printer_no_files_to_schedule">No files available to schedule.</string>
+    <string name="printer_find_file">Find a file</string>
+    <string name="printer_confirm_scheduled_start">Confirm scheduled start</string>
+    <string name="printer_confirm_new_start">Confirm new start time</string>
+    <string name="printer_schedule_file_on_printer">%1$s on %2$s</string>
+    <string name="printer_schedule_time_body">This can start the printer while Zhop is closed. Confirm the plate will be clear and the correct material is loaded. The start time is approximate.</string>
+    <string name="printer_offpeak_window">Off-peak (%1$s–%2$s)</string>
+    <string name="printer_date_label">Date (YYYY-MM-DD)</string>
+    <string name="printer_time_label">Time (HH:mm)</string>
+    <string name="printer_choose_future_time">Choose a future local time.</string>
+    <string name="printer_choose_future_time_offpeak">Choose a future local time within the off-peak window.</string>
+    <string name="printer_confirm_schedule">Confirm schedule</string>
+
+    <!-- Printer detail: bed mesh. -->
+    <string name="printer_bed_mesh">Bed mesh</string>
+    <string name="printer_bed_mesh_unavailable">Bed mesh unavailable — the printer did not return bed_mesh data.</string>
+    <string name="printer_bed_mesh_profile">Profile: %1$s</string>
+    <string name="printer_no_bed_mesh">No bed mesh loaded</string>
+    <string name="printer_no_saved_mesh">No saved mesh. Run a bed mesh on the printer, then refresh.</string>
+    <string name="printer_saved_profiles">Saved profiles: %1$s</string>
+    <string name="printer_live_mesh">Live mesh</string>
+    <string name="printer_mesh_low">Low %1$s mm</string>
+    <string name="printer_mesh_high">High %1$s mm</string>
+    <string name="printer_mesh_points">%1$d × %2$d points · %3$s mm spread</string>
+    <string name="printer_mesh_dimensions">%1$s × %2$s mm · %3$d × %4$d points · %5$s mm spread</string>
+
+    <!-- Printer detail: local timelapses. -->
+    <string name="printer_local_timelapses">Local timelapses</string>
+    <string name="printer_timelapse_body">Records only while this printer is open in Zhop. Clips stay on this device.</string>
+    <string name="printer_recording_off">Recording is off</string>
+    <string name="printer_storage_unavailable">Device storage is unavailable</string>
+    <string name="printer_storage_limit">Storage limit reached. Delete a clip to make room.</string>
+    <string name="printer_camera_unavailable_stopped">Camera unavailable. Recording stopped.</string>
+    <string name="printer_recording_save_failed">Couldn’t save the recording.</string>
+    <string name="printer_recording_already_open">A recording is already open.</string>
+    <string name="printer_recording_paused">Recording paused</string>
+    <string name="printer_recording_active">Recording timelapse</string>
+    <string name="printer_no_camera">No camera available</string>
+    <string name="printer_waiting_for_print">Waiting for a print</string>
+    <string name="printer_turn_off_recording">Turn off recording</string>
+    <string name="printer_record_while_printing">Record while printing</string>
+    <string name="printer_frame_every">One frame every %1$d s</string>
+    <string name="printer_seconds">%1$d s</string>
+    <string name="printer_play">Play</string>
+    <string name="printer_delete_clip_title">Delete this clip?</string>
+    <string name="printer_delete_clip_body">This removes the recording from this device.</string>
+    <string name="printer_keep_clip">Keep clip</string>
+    <string name="printer_delete_clip_failed">Couldn’t delete this clip.</string>
+    <string name="printer_delete_clip">Delete clip</string>
+    <string name="printer_local_timelapse">Local timelapse</string>
+    <string name="printer_play_clip_failed">Couldn’t play this clip.</string>
+
+    <!-- Printer detail: start and fleet print dialogs. -->
+    <string name="printer_start_print_title">Start print?</string>
+    <string name="printer_start_changed">The printer or file changed. Review the latest checks, or reopen this dialog.</string>
+    <string name="printer_start_bambu_lan">Zhop will start this file directly on the printer.</string>
+    <string name="printer_start_bambuddy">Bambuddy will queue and start this file.</string>
+    <string name="printer_bed_levelling">Bed levelling</string>
+    <string name="printer_flow_calibration">Flow calibration</string>
+    <string name="printer_vibration_calibration">Vibration calibration</string>
+    <string name="printer_use_ams">Use AMS</string>
+    <string name="printer_start_moonraker">Moonraker will start this file on the printer.</string>
+    <string name="printer_start_acknowledge">I checked the printer and want to start anyway</string>
+    <string name="printer_start_anyway">Start anyway</string>
+    <string name="printer_fleet_title">Print on several printers</string>
+    <string name="printer_fleet_no_targets">No other visible printers use the same connection type.</string>
+    <string name="printer_fleet_choose_body">Choose destinations. These printers use the same connection type, but may not be ready or able to receive this file.</string>
+    <string name="printer_fleet_send_body">Zhop sends a start request to each selected printer. If Zhop closes mid-batch, check the printers before starting again.</string>
+    <string name="printer_start_print">Start print</string>
+    <string name="printer_start_n_prints">Start %1$d prints</string>
+    <string name="printer_fleet_sending">Sending print requests…</string>
+    <string name="printer_fleet_results">Fleet print results</string>
+    <string name="printer_fleet_unconfirmed_hint">Check the printers with unconfirmed starts before trying again.</string>
+    <string name="printer_fleet_from">From %1$s</string>
+    <string name="printer_sending">Sending</string>
+    <string name="printer_start_acknowledged">Start acknowledged</string>
+    <string name="printer_could_not_start">Could not start</string>
+    <string name="printer_start_not_confirmed">Start not confirmed</string>
+    <string name="printer_not_sent">Not sent</string>
+
+    <!-- Printer detail: macros. -->
+    <string name="printer_macros">Macros</string>
+    <string name="printer_macros_hint">Tap to run. Star a macro to pin it to the top of its group.</string>
+    <string name="printer_search_macros">Search macros</string>
+    <string name="printer_macros_empty">No macros are available on this printer.</string>
+    <string name="printer_macros_none_visible">No visible macros on this printer.</string>
+    <string name="printer_macros_no_match">No macros match \"%1$s\".</string>
+    <string name="printer_recent">Recent</string>
+    <string name="printer_macro_params">params</string>
+    <string name="printer_unfavourite_macro">Remove %1$s from favourites</string>
+    <string name="printer_favourite_macro">Favourite %1$s</string>
+    <string name="printer_run">Run</string>
+
+    <!-- Printer detail: screen chrome, tabs and stop dialogs. -->
+    <string name="printer_tab_overview">Overview</string>
+    <string name="printer_tab_controls">Controls</string>
+    <string name="printer_tab_files">Files</string>
+    <string name="printer_tab_jobs">Jobs</string>
+    <string name="printer_tab_materials">Materials</string>
+    <string name="printer_tab_console">Console</string>
+    <string name="printer_system_and_maintenance">System and maintenance</string>
+    <string name="printer_stop_print_title">Stop this print?</string>
+    <string name="printer_stop_print_body">The print will be cancelled and cannot be resumed. This cannot be undone.</string>
+    <string name="printer_stop_print">Stop print</string>
+    <string name="printer_keep_printing">Keep printing</string>
+    <string name="printer_estop_title">Emergency stop?</string>
+    <string name="printer_estop_body">This immediately stops the machine. Only use it if something is wrong.</string>
+
+    <!-- Printer detail: jobs, queue and history. -->
+    <string name="printer_timelapse_unavailable">Timelapse unavailable</string>
+    <string name="printer_no_app_timelapse">No app can open this timelapse</string>
+    <string name="printer_reprint_title">Print %1$s again?</string>
+    <string name="printer_reprint_body">This starts a new print on the selected printer.</string>
+    <string name="printer_start_queue_title">Start the print queue?</string>
+    <string name="printer_start_queue_body">The next queued job will start on this printer.</string>
+    <string name="printer_start_queue">Start queue</string>
+    <string name="printer_queue">Queue</string>
+    <string name="printer_queue_empty">Queue is empty</string>
+    <string name="printer_queue_empty_body">Files added to the printer queue appear here.</string>
+    <string name="printer_pause_queue">Pause queue</string>
+    <string name="printer_queue_position">%1$s · position %2$d</string>
+    <string name="printer_move_up">Move up</string>
+    <string name="printer_move_down">Move down</string>
+    <string name="printer_timelapse">Timelapse</string>
+    <string name="printer_no_timelapses">No timelapses available</string>
+    <string name="printer_view">View</string>
+    <string name="printer_history">History</string>
+    <string name="printer_no_history">No print history</string>
+    <string name="printer_print_again">Print again</string>
+
+    <!-- Printer detail: temperature presets. -->
+    <string name="printer_delete_preset_body">This custom preset will be removed from every printer.</string>
+    <string name="printer_temperature_presets">Temperature presets</string>
+    <string name="printer_presets_body">PLA, PETG and ABS stay available on every printer. Custom presets are saved on this device and appear beside them.</string>
+    <string name="printer_builtin">Built in</string>
+    <string name="printer_preset_summary">%1$s %2$d/%3$d</string>
+    <string name="printer_custom">Custom</string>
+    <string name="printer_add_preset">Add preset</string>
+    <string name="printer_presets_empty">No custom presets yet. Add one for a filament or a temperature you use often.</string>
+    <string name="printer_preset_temps">%1$d °C nozzle · %2$d °C bed</string>
+    <string name="printer_preset_temps_gcode">%1$d °C nozzle · %2$d °C bed · custom G-code</string>
+    <string name="printer_edit_preset">Edit %1$s</string>
+    <string name="printer_delete_preset">Delete %1$s</string>
+    <string name="printer_add_temperature_preset">Add temperature preset</string>
+    <string name="printer_edit_temperature_preset">Edit %1$s</string>
+    <string name="printer_nozzle_celsius">Nozzle °C</string>
+    <string name="printer_bed_celsius">Bed °C</string>
+    <string name="printer_preset_range">Nozzle %1$d–%2$d °C, bed %3$d–%4$d °C.</string>
+    <string name="printer_custom_gcode_optional">Custom G-code (optional)</string>
+    <string name="printer_custom_gcode_hint">Runs after the nozzle and bed targets are set.</string>
+    <string name="printer_save_preset">Save preset</string>
+    <string name="printer_error_enter_name">Enter a name</string>
+    <string name="printer_error_name_too_long">Use %1$d characters or fewer</string>
+    <string name="printer_error_duplicate_name">A preset with this name already exists</string>
+    <string name="printer_error_whole_number">Enter a whole number</string>
+    <string name="printer_error_range">Use %1$d–%2$d °C</string>
+
+    <!-- Printer detail: controls sections and power devices. -->
+    <string name="printer_part_cooling">Part cooling</string>
+    <string name="printer_outputs">Outputs</string>
+    <string name="printer_power">Power</string>
+    <string name="printer_movement">Movement</string>
+    <string name="printer_objects">Objects</string>
+    <string name="printer_objects_hint">Exclude an object to skip it for the rest of this print.</string>
+    <string name="printer_excluded">Excluded</string>
+    <string name="printer_exclude">Exclude</string>
+    <string name="printer_power_on_title">Turn on %1$s?</string>
+    <string name="printer_power_off_title">Turn off %1$s?</string>
+    <string name="printer_power_on_body">The printer\'s power device will be switched on.</string>
+    <string name="printer_power_off_body">The printer\'s power device will be switched off. A print in progress would stop.</string>
+    <string name="printer_turn_on">Turn on</string>
+    <string name="printer_turn_off">Turn off</string>
+    <string name="printer_quick_actions">Quick actions</string>
+    <string name="printer_estop_button">E-stop</string>
+    <string name="printer_presets">Presets</string>
+    <string name="printer_manage">Manage</string>
+    <string name="printer_presets_hint">Add a preset for filament or temperatures you use often.</string>
+    <string name="printer_locked_while_printing">Locked while printing</string>
+
+    <!-- Printer detail: file browser. -->
+    <string name="printer_files_title">Print files</string>
+    <string name="printer_no_files_title">No files found</string>
+    <string name="printer_no_files_body">Upload a sliced file to this printer, then refresh.</string>
+    <string name="printer_selected_count">%1$d selected</string>
+    <string name="printer_up">Up</string>
+    <string name="printer_select">Select</string>
+    <string name="printer_printed">Printed</string>
+    <string name="printer_file_actions">File actions</string>
+    <string name="printer_preview_description">%1$s preview</string>
+    <string name="printer_gcode_view">G-code view</string>
+</resources>

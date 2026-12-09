@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.diagnostics.HmsCatalog
@@ -84,11 +85,11 @@ internal class PrintStartApproval {
 @Composable
 internal fun PrintReadinessDetails(report: PrintReadinessResult?) {
     val headline = when (report?.status) {
-        null -> "Checking print readiness…"
-        PrintReadiness.READY -> "Ready based on available data"
-        PrintReadiness.WARNING -> "Check before starting"
-        PrintReadiness.BLOCKED -> "Cannot start"
-        PrintReadiness.UNKNOWN -> "Readiness could not be verified"
+        null -> stringResource(R.string.printer_readiness_checking)
+        PrintReadiness.READY -> stringResource(R.string.printer_readiness_ready)
+        PrintReadiness.WARNING -> stringResource(R.string.printer_readiness_warning)
+        PrintReadiness.BLOCKED -> stringResource(R.string.printer_readiness_blocked)
+        PrintReadiness.UNKNOWN -> stringResource(R.string.printer_readiness_unknown)
     }
     Text(
         headline,
@@ -100,12 +101,12 @@ internal fun PrintReadinessDetails(report: PrintReadinessResult?) {
     val locale = LocalLocale.current.platformLocale
     report.reasons.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
     val details = buildList {
-        metadata.materials?.takeIf { it.isNotEmpty() }?.let { add("Filament: ${it.sorted().joinToString()}") }
-        metadata.nozzleDiameterMm?.let { add("Nozzle size: $it mm") }
-        metadata.nozzleTemperaturesC?.takeIf { it.isNotEmpty() }?.let { add("Nozzle: ${it.sorted().joinToString()} °C") }
-        metadata.bedTemperatureC?.let { add("Bed: $it °C") }
-        metadata.filamentGrams?.let { add("Estimated filament: ${String.format(locale, "%.1f", it)} g") }
-        metadata.layerCount?.let { add("Layers: $it") }
+        metadata.materials?.takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.printer_readiness_filament, it.sorted().joinToString())) }
+        metadata.nozzleDiameterMm?.let { add(stringResource(R.string.printer_readiness_nozzle_size, it)) }
+        metadata.nozzleTemperaturesC?.takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.printer_readiness_nozzle_temps, it.sorted().joinToString())) }
+        metadata.bedTemperatureC?.let { add(stringResource(R.string.printer_readiness_bed, it)) }
+        metadata.filamentGrams?.let { add(stringResource(R.string.printer_readiness_filament_grams, String.format(locale, "%.1f", it))) }
+        metadata.layerCount?.let { add(stringResource(R.string.printer_readiness_layers, it)) }
     }
     details.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
@@ -121,7 +122,7 @@ internal fun PrinterDiagnosticsCard(profile: PrinterProfile?, snapshot: PrinterS
     OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "Hide printer diagnostics" else "Show printer diagnostics (${messages.size})")
+                Text(if (expanded) stringResource(R.string.printer_diagnostics_hide) else stringResource(R.string.printer_diagnostics_show, messages.size))
             }
             if (expanded) DiagnosticsMessages(profile?.driver, messages)
         }
@@ -153,15 +154,15 @@ private fun DiagnosticsMessages(driver: DriverType?, messages: List<PrinterMessa
             if (entry != null) {
                 Text(entry.likelyCause)
                 Text(entry.suggestedAction)
-                Text("Code: ${explanation.rawCode}", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.printer_diagnostic_code, explanation.rawCode), style = MaterialTheme.typography.bodySmall)
             } else {
-                Text(if (catalog == null) "Loading offline explanations…" else "No catalog entry for this code.")
+                Text(if (catalog == null) stringResource(R.string.printer_diagnostic_loading) else stringResource(R.string.printer_diagnostic_no_entry))
             }
             explanation.module?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             TextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
-                    ?.setPrimaryClip(ClipData.newPlainText("Printer error code", explanation.rawCode))
-            }) { Text("Copy code ${explanation.rawCode}") }
+                    ?.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.printer_error_code_clip_label), explanation.rawCode))
+            }) { Text(stringResource(R.string.printer_diagnostic_copy_code, explanation.rawCode)) }
         } else {
             message.detail?.takeIf { it.isNotBlank() }?.let { Text(it) }
             if (driver == DriverType.MOONRAKER) moonrakerErrorAdvice(message)?.let { Text(it) }

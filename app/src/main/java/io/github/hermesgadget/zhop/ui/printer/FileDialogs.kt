@@ -11,7 +11,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.core.model.PrinterFolder
 
@@ -33,7 +35,7 @@ internal fun ConfirmFileAction(
                 Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -47,19 +49,19 @@ internal fun RenameFileDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename ${file.name}") },
+        title = { Text(stringResource(R.string.printer_rename_title, file.name)) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = onNameChange,
-                label = { Text("New name") },
+                label = { Text(stringResource(R.string.printer_new_name)) },
                 singleLine = true,
             )
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank() && name != file.name, onClick = onRename) { Text("Rename") }
+            TextButton(enabled = name.isNotBlank() && name != file.name, onClick = onRename) { Text(stringResource(R.string.common_rename)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -72,11 +74,11 @@ internal fun MoveFileDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Move ${file.name}") },
+        title = { Text(stringResource(R.string.printer_move_title, file.name)) },
         text = {
             FolderChoices(folders, onMove)
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -89,9 +91,9 @@ internal fun MoveFilesDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Move $count files") },
+        title = { Text(stringResource(R.string.printer_move_files_title, count)) },
         text = { FolderChoices(folders, onMove) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 
@@ -101,14 +103,14 @@ internal fun FolderChoices(
     onMove: (PrinterFolder?) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Choose a destination folder", style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { onMove(null) }) { Text("Root (gcodes)") }
+        Text(stringResource(R.string.printer_choose_folder), style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { onMove(null) }) { Text(stringResource(R.string.printer_root_gcodes)) }
         folders.forEach { folder ->
             TextButton(onClick = { onMove(folder) }) { Text(folder.name) }
         }
         if (folders.isEmpty()) {
             Text(
-                "No subfolders here — use Root or create a folder first.",
+                stringResource(R.string.printer_no_subfolders),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -140,7 +142,7 @@ internal fun TextInputDialog(
         confirmButton = {
             TextButton(enabled = value.isNotBlank(), onClick = onConfirm) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 

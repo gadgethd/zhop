@@ -28,10 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.gcode.GcodePreview
 import kotlin.math.roundToInt
 
@@ -52,14 +54,17 @@ fun GcodeViewerDialog(
                         Text(fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (preview != null) {
                             Text(
-                                "${preview.layerCount} layers · ${preview.segments.size} moves" +
-                                    if (preview.truncated) " · truncated" else "",
+                                if (preview.truncated) {
+                                    stringResource(R.string.printer_gcode_stats_truncated, preview.layerCount, preview.segments.size)
+                                } else {
+                                    stringResource(R.string.printer_gcode_stats, preview.layerCount, preview.segments.size)
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Close") }
+                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_close)) }
                 }
                 when {
                     loading -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -118,7 +123,7 @@ private fun GcodePreviewBody(
             drawPath(layerPath, layerColor, style = Stroke(width = 1.6f))
         }
     }
-    Text("Layer ${visibleLayer + 1} of ${preview.layerCount}", style = MaterialTheme.typography.labelLarge)
+    Text(stringResource(R.string.printer_gcode_layer, visibleLayer + 1, preview.layerCount), style = MaterialTheme.typography.labelLarge)
     if (preview.layerCount > 1) {
         Slider(
             value = visibleLayer.toFloat(),
@@ -128,7 +133,7 @@ private fun GcodePreviewBody(
         )
     }
     Text(
-        "Showing this layer in full colour; lower layers are faded",
+        stringResource(R.string.printer_gcode_layer_hint),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

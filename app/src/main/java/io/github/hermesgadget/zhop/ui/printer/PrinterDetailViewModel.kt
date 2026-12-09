@@ -1,32 +1,36 @@
 package io.github.hermesgadget.zhop.ui.printer
 
+import android.content.res.Resources
 import android.net.Uri
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.data.FileGateway
+import io.github.hermesgadget.zhop.core.data.FleetRepository
 import io.github.hermesgadget.zhop.core.data.SettingsStore
 import io.github.hermesgadget.zhop.core.gcode.DocumentMetadata
 import io.github.hermesgadget.zhop.core.gcode.GcodePreview
 import io.github.hermesgadget.zhop.core.gcode.extractGcodeFrom3mf
 import io.github.hermesgadget.zhop.core.gcode.parseGcode
-import io.github.hermesgadget.zhop.core.data.FleetRepository
+import io.github.hermesgadget.zhop.core.model.BedMesh
 import io.github.hermesgadget.zhop.core.model.CommandResult
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.FilePreview
-import io.github.hermesgadget.zhop.core.model.PrintReadiness
-import io.github.hermesgadget.zhop.core.model.PrintReadinessResult
 import io.github.hermesgadget.zhop.core.model.HistoryEntry
 import io.github.hermesgadget.zhop.core.model.Macro
 import io.github.hermesgadget.zhop.core.model.MaintenanceItem
 import io.github.hermesgadget.zhop.core.model.OutputPin
 import io.github.hermesgadget.zhop.core.model.PowerDevice
 import io.github.hermesgadget.zhop.core.model.PrintFile
+import io.github.hermesgadget.zhop.core.model.PrintReadiness
+import io.github.hermesgadget.zhop.core.model.PrintReadinessResult
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterFolder
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.QueueItem
-import io.github.hermesgadget.zhop.core.model.BedMesh
 import io.github.hermesgadget.zhop.core.model.SpoolmanStatus
 import io.github.hermesgadget.zhop.core.model.StartOptions
 import io.github.hermesgadget.zhop.core.model.Timelapse
@@ -34,26 +38,32 @@ import io.github.hermesgadget.zhop.core.model.UpdateInfo
 import io.github.hermesgadget.zhop.core.preflight.PrintPreflight
 import io.github.hermesgadget.zhop.core.preflight.configuredNumber
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+private data class BatchVerb(@PluralsRes val completed: Int, @StringRes val partial: Int)
+
+private val DeletedBatch = BatchVerb(R.plurals.printer_batch_deleted, R.string.printer_batch_deleted_partial)
+private val MovedBatch = BatchVerb(R.plurals.printer_batch_moved, R.string.printer_batch_moved_partial)
 
 class PrinterDetailViewModel(
     private val repository: FleetRepository,
     private val fileGateway: FileGateway,
     private val printerId: String,
+    private val resources: Resources,
 ) : ViewModel() {
 
     val profile: StateFlow<PrinterProfile?> = repository.profiles
@@ -223,16 +233,16 @@ class PrinterDetailViewModel(
             _gcodeViewer.value = GcodeViewerState.Loading(file)
             val maxBytes = (if (file.name.endsWith(".3mf", true)) 120 else 40) * 1024L * 1024L
             if (file.sizeBytes != null && file.sizeBytes > maxBytes) {
-                _gcodeViewer.value = GcodeViewerState.Failed(file, "This file is too large to preview on the phone.")
+                _gcodeViewer.value = GcodeViewerState.Failed(file, resources.getString(R.string.printer_gcode_too_large))
                 return@launch
             }
             val bytes = downloadFile(file)
             if (bytes == null) {
-                _gcodeViewer.value = GcodeViewerState.Failed(file, "Could not download this G-code file.")
+                _gcodeViewer.value = GcodeViewerState.Failed(file, resources.getString(R.string.printer_gcode_download_failed))
                 return@launch
             }
             if (bytes.size > maxBytes) {
-                _gcodeViewer.value = GcodeViewerState.Failed(file, "This file is too large to preview on the phone.")
+                _gcodeViewer.value = GcodeViewerState.Failed(file, resources.getString(R.string.printer_gcode_too_large))
                 return@launch
             }
             val (document, text) = withContext(Dispatchers.Default) {
@@ -253,12 +263,12 @@ class PrinterDetailViewModel(
                 inspectedFile = InspectedFile(requestId, file, document)
             }
             if (text == null) {
-                _gcodeViewer.value = GcodeViewerState.Failed(file, "No G-code plate was found in this 3MF archive.")
+                _gcodeViewer.value = GcodeViewerState.Failed(file, resources.getString(R.string.printer_gcode_no_plate))
                 return@launch
             }
             val parsed = withContext(Dispatchers.Default) { parseGcode(text) }
             _gcodeViewer.value = if (parsed.isEmpty) {
-                GcodeViewerState.Failed(file, "No extruding moves were found in this file.")
+                GcodeViewerState.Failed(file, resources.getString(R.string.printer_gcode_no_moves))
             } else {
                 GcodeViewerState.Ready(file, parsed)
             }
@@ -382,7 +392,7 @@ class PrinterDetailViewModel(
 
     fun deleteFiles(requestId: Long, files: List<PrintFile>) {
         val location = browser.authorize(requestId, files) ?: return
-        batchFiles(files, "Deleted", { browser.refreshIfAffected(location) }) { file ->
+        batchFiles(files, DeletedBatch, { browser.refreshIfAffected(location) }) { file ->
             repository.deleteFile(location.printerId, file)
         }
     }
@@ -390,14 +400,14 @@ class PrinterDetailViewModel(
     fun moveFiles(requestId: Long, files: List<PrintFile>, destination: PrinterFolder?) {
         val location = browser.authorize(requestId, files) ?: return
         if (destination != null && destination !in folder.value.folders) return
-        batchFiles(files, "Moved", { browser.refreshIfAffected(location, location.copy(folder = destination)) }) { file ->
+        batchFiles(files, MovedBatch, { browser.refreshIfAffected(location, location.copy(folder = destination)) }) { file ->
             repository.moveFile(location.printerId, file, destination)
         }
     }
 
     private fun batchFiles(
         files: List<PrintFile>,
-        verb: String,
+        verb: BatchVerb,
         refresh: () -> Unit,
         action: suspend (PrintFile) -> CommandResult,
     ) {
@@ -414,9 +424,9 @@ class PrinterDetailViewModel(
             refresh()
             _events.emit(
                 if (lastError == null) {
-                    "$verb $completed file${if (completed == 1) "" else "s"}"
+                    resources.getQuantityString(verb.completed, completed, completed)
                 } else {
-                    "$verb $completed of ${files.size}; $lastError"
+                    resources.getString(verb.partial, completed, files.size, lastError)
                 },
             )
         }
@@ -448,12 +458,12 @@ class PrinterDetailViewModel(
                     }
                 }
                 if (document == null) {
-                    _events.emit("Could not read that file, or it is larger than 200 MB.")
+                    _events.emit(resources.getString(R.string.printer_upload_read_failed))
                     return@launch
                 }
                 val name = request.destination.uploadName(document.name)
                 if (name == null) {
-                    _events.emit("That document does not have a valid file name.")
+                    _events.emit(resources.getString(R.string.printer_upload_invalid_name))
                     return@launch
                 }
                 val result = repository.uploadFile(request.location.printerId, name, document.bytes, request.destination.folder)
@@ -483,17 +493,17 @@ class PrinterDetailViewModel(
         viewModelScope.launch {
             val bytes = repository.downloadFile(printerId, file)
             if (bytes == null) {
-                _events.emit("Could not download ${file.name}.")
+                _events.emit(resources.getString(R.string.printer_download_failed, file.name))
                 return@launch
             }
             val written = withContext(Dispatchers.IO) { fileGateway.write(uri, bytes) }
-            if (!written) _events.emit("Could not save ${file.name}.")
+            if (!written) _events.emit(resources.getString(R.string.printer_save_failed, file.name))
         }
     }
 
     suspend fun downloadFile(file: PrintFile): ByteArray? = repository.downloadFile(printerId, file)
 
-    fun execute(command: PrinterCommand) = runAction(command.consoleLabel()) {
+    fun execute(command: PrinterCommand) = runAction(command.consoleLabel(resources)) {
         repository.execute(printerId, command)
     }
 

@@ -32,8 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.macros.MacroUsage
 import io.github.hermesgadget.zhop.core.model.Macro
 import io.github.hermesgadget.zhop.core.model.MacroPreferences
@@ -89,16 +91,16 @@ fun MacroSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Text("Macros", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.printer_macros), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Tap to run. Star a macro to pin it to the top of its group.",
+                stringResource(R.string.printer_macros_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search macros") },
+                label = { Text(stringResource(R.string.printer_search_macros)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             )
@@ -108,7 +110,7 @@ fun MacroSheet(
                 }
                 macros.isEmpty() -> {
                     Text(
-                        "No macros are available on this printer.",
+                        stringResource(R.string.printer_macros_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -116,8 +118,8 @@ fun MacroSheet(
                 }
                 filtered.isEmpty() -> {
                     Text(
-                        if (query.isBlank()) "No visible macros on this printer."
-                        else "No macros match \"$query\".",
+                        if (query.isBlank()) stringResource(R.string.printer_macros_none_visible)
+                        else stringResource(R.string.printer_macros_no_match, query),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -126,7 +128,7 @@ fun MacroSheet(
                 else -> {
                     if (recent.isNotEmpty()) {
                         Text(
-                            "Recent",
+                            stringResource(R.string.printer_recent),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
@@ -196,15 +198,15 @@ private fun MacroRow(
             }
         }
         if (macro.parameters.isNotEmpty()) {
-            Text("params", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.printer_macro_params), style = MaterialTheme.typography.labelSmall)
         }
         IconButton(onClick = onToggleFavourite) {
             Icon(
                 if (favourite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                 contentDescription = if (favourite) {
-                    "Remove ${macro.name} from favourites"
+                    stringResource(R.string.printer_unfavourite_macro, macro.name)
                 } else {
-                    "Favourite ${macro.name}"
+                    stringResource(R.string.printer_favourite_macro, macro.name)
                 },
                 tint = if (favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -238,9 +240,9 @@ private fun MacroParameterDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onRun(values.toMap()) }) { Text("Run") }
+            TextButton(onClick = { onRun(values.toMap()) }) { Text(stringResource(R.string.printer_run)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
 

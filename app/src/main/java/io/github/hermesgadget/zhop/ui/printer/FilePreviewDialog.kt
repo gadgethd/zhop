@@ -30,10 +30,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.FilePreview
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.ui.components.EmptyState
@@ -64,7 +66,7 @@ fun FilePreviewDialog(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close preview")
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.printer_close_preview))
                     }
                 }
                 when {
@@ -72,8 +74,8 @@ fun FilePreviewDialog(
                         CircularProgressIndicator()
                     }
                     previews.isEmpty() -> EmptyState(
-                        "No preview image",
-                        "This file has no plate PNG preview available yet.",
+                        stringResource(R.string.printer_preview_none_title),
+                        stringResource(R.string.printer_preview_none_body),
                     )
                     else -> {
                         val pager = rememberPagerState(pageCount = { previews.size })
@@ -85,7 +87,7 @@ fun FilePreviewDialog(
                         }
                         if (previews.size > 1) {
                             Text(
-                                "${pager.currentPage + 1} / ${previews.size}",
+                                stringResource(R.string.printer_preview_page, pager.currentPage + 1, previews.size),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp),

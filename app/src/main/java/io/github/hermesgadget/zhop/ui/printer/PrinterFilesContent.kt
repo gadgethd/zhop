@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.DriverType
 import io.github.hermesgadget.zhop.core.model.PrintFile
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
@@ -65,7 +67,7 @@ internal fun PrinterFilesContent(
         folderTrail = folder.trail,
         loading = folder.loading,
         uploadEnabled = uploadDestination is UploadDestination.Library,
-        uploadNote = (uploadDestination as? UploadDestination.Unsupported)?.reason,
+        uploadNote = (uploadDestination as? UploadDestination.Unsupported)?.reasonRes?.let { stringResource(it) },
         selectionMode = selectionMode,
         selectedIds = selectedIds,
         onToggleSelection = { id ->
@@ -146,9 +148,9 @@ internal fun PrinterFilesContent(
 
     pendingDeleteFile?.let { file ->
         ConfirmFileAction(
-            title = "Delete ${file.name}?",
-            body = "This removes the file from the printer. It cannot be undone.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.printer_delete_named_title, file.name),
+            body = stringResource(R.string.printer_delete_file_body),
+            confirmLabel = stringResource(R.string.common_delete),
             destructive = true,
             onDismiss = { pendingDeleteFile = null },
             onConfirm = {
@@ -185,11 +187,11 @@ internal fun PrinterFilesContent(
 
     if (showNewFolder) {
         TextInputDialog(
-            title = "New folder",
-            label = "Folder name",
+            title = stringResource(R.string.printer_new_folder),
+            label = stringResource(R.string.printer_folder_name),
             value = newFolderName,
             onValueChange = { newFolderName = it },
-            confirmLabel = "Create",
+            confirmLabel = stringResource(R.string.printer_create),
             onDismiss = {
                 showNewFolder = false
                 newFolderName = ""
@@ -218,9 +220,9 @@ internal fun PrinterFilesContent(
 
     if (showBatchDelete) {
         ConfirmFileAction(
-            title = "Delete ${selectedFiles.size} files?",
-            body = "This cannot be undone.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.printer_delete_files_title, selectedFiles.size),
+            body = stringResource(R.string.printer_delete_files_body),
+            confirmLabel = stringResource(R.string.common_delete),
             destructive = true,
             onDismiss = { showBatchDelete = false },
             onConfirm = {

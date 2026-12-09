@@ -23,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.model.AmsUnit
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
@@ -53,7 +55,7 @@ private fun MaterialsContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (snapshot.ams.isEmpty()) {
-            EmptyState("No AMS detected", "This printer reports no AMS or external filament unit.")
+            EmptyState(stringResource(R.string.printer_ams_none_title), stringResource(R.string.printer_ams_none_body))
         } else {
             snapshot.ams.forEach { unit -> AmsCard(unit, onCommand) }
         }
@@ -65,11 +67,11 @@ private fun MaterialsContent(
 
 @Composable
 private fun SpoolmanCard(spoolman: SpoolmanStatus, loading: Boolean) {
-    SectionCard("Spoolman") {
+    SectionCard(stringResource(R.string.printer_spoolman)) {
         when {
             loading -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            !spoolman.connected -> Text("Spoolman is enabled but not connected.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            spoolman.spools.isEmpty() -> Text("No spools reported.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            !spoolman.connected -> Text(stringResource(R.string.printer_spoolman_disconnected), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            spoolman.spools.isEmpty() -> Text(stringResource(R.string.printer_spoolman_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> spoolman.spools.forEach { spool -> SpoolRow(spool) }
         }
     }
@@ -96,7 +98,7 @@ private fun SpoolRow(spool: Spool) {
             Text(
                 listOfNotNull(
                     spool.material,
-                    spool.remainingWeight?.let { "%.0f g".format(it) },
+                    spool.remainingWeight?.let { stringResource(R.string.printer_filament_grams, it) },
                     spool.location,
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
@@ -108,9 +110,9 @@ private fun SpoolRow(spool: Spool) {
 
 @Composable
 private fun AmsCard(unit: AmsUnit, onCommand: (PrinterCommand) -> Unit) {
-    SectionCard(if (unit.id < 0) "External spool" else "AMS ${unit.id + 1}") {
-        unit.humidity?.let { Text("Humidity $it%", style = MaterialTheme.typography.labelSmall) }
-        unit.temperature?.let { Text("${it.toInt()}°C", style = MaterialTheme.typography.labelSmall) }
+    SectionCard(if (unit.id < 0) stringResource(R.string.printer_external_spool) else stringResource(R.string.printer_ams_name, unit.id + 1)) {
+        unit.humidity?.let { Text(stringResource(R.string.printer_humidity, it), style = MaterialTheme.typography.labelSmall) }
+        unit.temperature?.let { Text(stringResource(R.string.printer_temperature_celsius, it.toInt()), style = MaterialTheme.typography.labelSmall) }
         unit.trays.forEach { tray ->
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -121,15 +123,15 @@ private fun AmsCard(unit: AmsUnit, onCommand: (PrinterCommand) -> Unit) {
                         .background(Color(tray.colorArgb ?: 0xFF777777)),
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(tray.material ?: "Empty", style = MaterialTheme.typography.bodyMedium)
+                    Text(tray.material ?: stringResource(R.string.printer_tray_empty), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        tray.remainingPercent?.let { "$it% remaining" } ?: "Remaining unknown",
+                        tray.remainingPercent?.let { stringResource(R.string.printer_tray_remaining, it) } ?: stringResource(R.string.printer_tray_remaining_unknown),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 FilledTonalButton(onClick = { onCommand(PrinterCommand.LoadAmsTray(tray.id)) }) {
-                    Text("Load")
+                    Text(stringResource(R.string.printer_load))
                 }
             }
         }
