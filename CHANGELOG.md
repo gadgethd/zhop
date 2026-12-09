@@ -2,6 +2,16 @@
 
 All notable changes to Zhop.
 
+## [0.4.1] - 2026-12-09
+
+### Added
+
+- **Motors off** — disable steppers from the printer Controls tab on Moonraker and direct Bambu LAN, with a confirmation and a print lock.
+
+### Changed
+
+- The live camera now stays visible above the tab content on every printer detail tab instead of only Overview.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
