@@ -1,6 +1,5 @@
 package io.github.hermesgadget.zhop.ui.printer
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,71 +9,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.hermesgadget.zhop.R
-import io.github.hermesgadget.zhop.core.camera.cameraTemperatureText
-import io.github.hermesgadget.zhop.core.camera.cameraViews
 import io.github.hermesgadget.zhop.core.model.PrintJob
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
 import io.github.hermesgadget.zhop.core.model.PrinterState
-import io.github.hermesgadget.zhop.ui.components.LiveCamera
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 import io.github.hermesgadget.zhop.ui.components.formatDuration
-import io.github.hermesgadget.zhop.ui.webcam.WebcamViewer
 
 @Composable
 fun PrinterOverviewContent(
     profile: PrinterProfile?,
     snapshot: PrinterSnapshot,
     modifier: Modifier = Modifier,
-    cameraTemperatureOverlayEnabled: Boolean = false,
     localTimelapseControls: (@Composable () -> Unit)? = null,
 ) {
-    var showWebcam by remember { mutableStateOf(false) }
-    val cameras = snapshot.cameraViews()
-    val primaryCamera = cameras.firstOrNull()
-    val overlay = snapshot.cameraTemperatureText(cameraTemperatureOverlayEnabled)
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (primaryCamera != null) {
-            LiveCamera(
-                streamUrl = primaryCamera.streamUrl,
-                snapshotUrl = primaryCamera.snapshotUrl,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable { showWebcam = true },
-                rotationDegrees = primaryCamera.rotation,
-                flipHorizontal = primaryCamera.flipH,
-                flipVertical = primaryCamera.flipV,
-                temperatureOverlay = overlay,
-                contentDescription = stringResource(R.string.printer_camera_description, profile?.name ?: stringResource(R.string.printer_printer)),
-            )
-        }
         localTimelapseControls?.invoke()
         PrinterDiagnosticsCard(profile, snapshot, Modifier.padding(horizontal = 16.dp))
         NowPrinting(snapshot, Modifier.padding(horizontal = 16.dp))
         OverviewDetails(snapshot)
         Spacer(Modifier.height(24.dp))
-    }
-
-    if (showWebcam) {
-        WebcamViewer(webcams = cameras, temperatureOverlay = overlay, onDismiss = { showWebcam = false })
     }
 }
 

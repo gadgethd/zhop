@@ -1,9 +1,13 @@
 package io.github.hermesgadget.zhop.ui.printer
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Refresh
@@ -31,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -41,14 +46,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.ZhopApplication
+import io.github.hermesgadget.zhop.core.camera.cameraTemperatureText
+import io.github.hermesgadget.zhop.core.camera.cameraViews
 import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterState
 import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
+import io.github.hermesgadget.zhop.ui.components.LiveCamera
 import io.github.hermesgadget.zhop.ui.components.StateChip
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
+import io.github.hermesgadget.zhop.ui.webcam.WebcamViewer
 import kotlinx.coroutines.launch
 
 private enum class DetailTab(@StringRes val titleRes: Int) {
@@ -77,6 +86,10 @@ internal fun PrinterDetailScreen(
     val timelapseState = rememberLocalTimelapseState(printerId, snapshot, timelapsePreferences)
     val scope = rememberCoroutineScope()
     val console by viewModel.console.collectAsStateWithLifecycle()
+    val cameras = snapshot.cameraViews()
+    val primaryCamera = cameras.firstOrNull()
+    val cameraOverlay = snapshot.cameraTemperatureText(appSettings.cameraTemperatureOverlayEnabled)
+    var showWebcam by remember { mutableStateOf(false) }
     val view = LocalView.current
     DisposableEffect(keepScreenAwake, snapshot.state) {
         view.keepScreenOn = keepScreenAwake && snapshot.state == PrinterState.PRINTING
@@ -145,6 +158,26 @@ internal fun PrinterDetailScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            primaryCamera?.let { camera ->
+                LiveCamera(
+                    streamUrl = camera.streamUrl,
+                    snapshotUrl = camera.snapshotUrl,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable { showWebcam = true },
+                    rotationDegrees = camera.rotation,
+                    flipHorizontal = camera.flipH,
+                    flipVertical = camera.flipV,
+                    temperatureOverlay = cameraOverlay,
+                    contentDescription = stringResource(
+                        R.string.printer_camera_description,
+                        profile?.name ?: stringResource(R.string.printer_printer),
+                    ),
+                )
+            }
             val largeText = LocalConfiguration.current.fontScale >= 1.15f
             if (largeText) {
                 PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(selectedTab), edgePadding = 0.dp) {
@@ -171,7 +204,6 @@ internal fun PrinterDetailScreen(
                 DetailTab.OVERVIEW -> PrinterOverviewContent(
                     profile = profile,
                     snapshot = snapshot,
-                    cameraTemperatureOverlayEnabled = appSettings.cameraTemperatureOverlayEnabled,
                     localTimelapseControls = {
                         LocalTimelapseControls(
                             printerId = printerId,
@@ -212,6 +244,10 @@ internal fun PrinterDetailScreen(
                 DetailTab.CONSOLE -> PrinterConsoleContent(console, viewModel::sendConsole)
             }
         }
+    }
+
+    if (showWebcam) {
+        WebcamViewer(webcams = cameras, temperatureOverlay = cameraOverlay, onDismiss = { showWebcam = false })
     }
 
     if (confirmStop) {
