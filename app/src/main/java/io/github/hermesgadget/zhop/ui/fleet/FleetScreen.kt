@@ -58,137 +58,166 @@ fun FleetScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                        if (state.total > 0) {
-                            Text(
-                                stringResource(R.string.fleet_status_summary, state.printing, state.idle, state.offline),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onAddPrinter) {
-                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.fleet_add_printer))
-                    }
-                    IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.common_settings))
-                    }
-                },
+            FleetTopBar(
+                state = state,
+                onAddPrinter = onAddPrinter,
+                onSettings = onSettings,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (state.groups.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+        FleetListContent(
+            state = state,
+            viewModel = viewModel,
+            onOpenPrinter = onOpenPrinter,
+            modifier = Modifier.padding(padding),
+        )
+    }
+}
+
+@Composable
+fun FleetListContent(
+    state: FleetUiState,
+    viewModel: FleetViewModel,
+    onOpenPrinter: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize()) {
+        if (state.groups.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = state.selectedGroupId == null,
+                    onClick = { viewModel.setGroup(null) },
+                    label = { Text(stringResource(R.string.fleet_all_groups)) },
+                )
+                state.groups.forEach { group ->
                     FilterChip(
-                        selected = state.selectedGroupId == null,
-                        onClick = { viewModel.setGroup(null) },
-                        label = { Text(stringResource(R.string.fleet_all_groups)) },
+                        selected = state.selectedGroupId == group.id,
+                        onClick = { viewModel.setGroup(group.id) },
+                        label = { Text(group.name) },
                     )
-                    state.groups.forEach { group ->
-                        FilterChip(
-                            selected = state.selectedGroupId == group.id,
-                            onClick = { viewModel.setGroup(group.id) },
-                            label = { Text(group.name) },
-                        )
-                    }
                 }
             }
-            if (state.total > 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FleetFilter.entries.forEach { filter ->
-                        val count = when (filter) {
-                            FleetFilter.ALL -> state.total
-                            FleetFilter.PRINTING -> state.printing
-                            FleetFilter.IDLE -> state.idle
-                            FleetFilter.OFFLINE -> state.offline
-                        }
-                        FilterChip(
-                            selected = state.filter == filter,
-                            onClick = { viewModel.setFilter(filter) },
-                            label = {
-                                Text(
+        }
+        if (state.total > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FleetFilter.entries.forEach { filter ->
+                    val count = when (filter) {
+                        FleetFilter.ALL -> state.total
+                        FleetFilter.PRINTING -> state.printing
+                        FleetFilter.IDLE -> state.idle
+                        FleetFilter.OFFLINE -> state.offline
+                    }
+                    FilterChip(
+                        selected = state.filter == filter,
+                        onClick = { viewModel.setFilter(filter) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    R.string.fleet_filter_label_count,
                                     stringResource(
-                                        R.string.fleet_filter_label_count,
-                                        stringResource(
-                                            when (filter) {
-                                                FleetFilter.ALL -> R.string.fleet_filter_all
-                                                FleetFilter.PRINTING -> R.string.fleet_filter_printing
-                                                FleetFilter.IDLE -> R.string.fleet_filter_idle
-                                                FleetFilter.OFFLINE -> R.string.fleet_filter_offline
-                                            },
-                                        ),
-                                        count,
+                                        when (filter) {
+                                            FleetFilter.ALL -> R.string.fleet_filter_all
+                                            FleetFilter.PRINTING -> R.string.fleet_filter_printing
+                                            FleetFilter.IDLE -> R.string.fleet_filter_idle
+                                            FleetFilter.OFFLINE -> R.string.fleet_filter_offline
+                                        },
                                     ),
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-            when {
-                state.total == 0 -> {
-                    EmptyState(
-                        title = stringResource(R.string.fleet_no_printers_title),
-                        body = stringResource(R.string.fleet_no_printers_body),
-                        modifier = Modifier.padding(top = 48.dp),
-                    )
-                    if (BuildConfig.DEBUG) {
-                        TextButton(
-                            onClick = viewModel::addDemoPrinter,
-                            modifier = Modifier.padding(horizontal = 32.dp),
-                        ) {
-                            Text(stringResource(R.string.fleet_load_demo_fleet))
-                        }
-                    }
-                }
-                state.cards.isEmpty() -> {
-                    val emptyTitle = stringResource(
-                        when (state.filter) {
-                            FleetFilter.ALL -> R.string.fleet_no_printers_group
-                            FleetFilter.PRINTING -> R.string.fleet_no_printers_printing
-                            FleetFilter.IDLE -> R.string.fleet_no_printers_idle
-                            FleetFilter.OFFLINE -> R.string.fleet_no_offline_printers
+                                    count,
+                                ),
+                            )
                         },
                     )
-                    EmptyState(
-                        title = emptyTitle,
-                        body = stringResource(R.string.fleet_empty_filter_body),
-                        modifier = Modifier.padding(top = 32.dp),
-                    )
                 }
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 300.dp),
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(state.cards, key = { it.profile.id }) { card ->
-                        PrinterCard(
-                            profile = card.profile,
-                            snapshot = card.snapshot,
-                            onClick = { onOpenPrinter(card.profile.id) },
-                            onPauseResume = { viewModel.togglePause(card.profile, card.snapshot) },
-                        )
+            }
+        }
+        when {
+            state.total == 0 -> {
+                EmptyState(
+                    title = stringResource(R.string.fleet_no_printers_title),
+                    body = stringResource(R.string.fleet_no_printers_body),
+                    modifier = Modifier.padding(top = 48.dp),
+                )
+                if (BuildConfig.DEBUG) {
+                    TextButton(
+                        onClick = viewModel::addDemoPrinter,
+                        modifier = Modifier.padding(horizontal = 32.dp),
+                    ) {
+                        Text(stringResource(R.string.fleet_load_demo_fleet))
                     }
+                }
+            }
+            state.cards.isEmpty() -> {
+                val emptyTitle = stringResource(
+                    when (state.filter) {
+                        FleetFilter.ALL -> R.string.fleet_no_printers_group
+                        FleetFilter.PRINTING -> R.string.fleet_no_printers_printing
+                        FleetFilter.IDLE -> R.string.fleet_no_printers_idle
+                        FleetFilter.OFFLINE -> R.string.fleet_no_offline_printers
+                    },
+                )
+                EmptyState(
+                    title = emptyTitle,
+                    body = stringResource(R.string.fleet_empty_filter_body),
+                    modifier = Modifier.padding(top = 32.dp),
+                )
+            }
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 300.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(state.cards, key = { it.profile.id }) { card ->
+                    PrinterCard(
+                        profile = card.profile,
+                        snapshot = card.snapshot,
+                        onClick = { onOpenPrinter(card.profile.id) },
+                        onPauseResume = { viewModel.togglePause(card.profile, card.snapshot) },
+                    )
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FleetTopBar(
+    state: FleetUiState,
+    onAddPrinter: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                if (state.total > 0) {
+                    Text(
+                        stringResource(R.string.fleet_status_summary, state.printing, state.idle, state.offline),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        actions = {
+            IconButton(onClick = onAddPrinter) {
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.fleet_add_printer))
+            }
+            IconButton(onClick = onSettings) {
+                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.common_settings))
+            }
+        },
+    )
 }

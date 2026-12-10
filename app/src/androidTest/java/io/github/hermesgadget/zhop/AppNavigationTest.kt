@@ -87,6 +87,11 @@ class AppNavigationTest {
     fun settingsScreenOpens() {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Theme").assertIsDisplayed()
+        // Wide layouts show one section at a time behind a rail; compact shows all sections.
+        if (nodesWithText("Background monitoring").isEmpty()) {
+            compose.onAllNodesWithText("Monitoring").onFirst().performClick()
+        }
+        compose.waitUntil(10_000) { nodesWithText("Background monitoring").isNotEmpty() }
         compose.onNodeWithText("Background monitoring").assertIsDisplayed()
     }
 

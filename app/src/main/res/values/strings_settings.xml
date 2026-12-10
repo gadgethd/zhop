@@ -77,6 +77,7 @@
 
     <!-- Per-printer notification settings. -->
     <string name="settings_per_printer_notifications">Per-printer notifications</string>
+    <string name="settings_section_notifications">Notifications</string>
     <string name="settings_per_printer_summary">Override the global event switches for one printer. Muting always wins.</string>
     <string name="settings_no_printers_configured_period">No printers configured.</string>
     <string name="settings_low_spool_threshold">Low-spool threshold</string>
@@ -164,6 +165,7 @@
     <string name="fleet_no_printers_title">No printers yet</string>
     <string name="fleet_no_printers_body">Add a Klipper printer through Moonraker, or import Bambu printers from Bambuddy.</string>
     <string name="fleet_load_demo_fleet">Load demo fleet</string>
+    <string name="fleet_select_printer">Select a printer</string>
     <string name="fleet_no_printers_group">No printers in this group</string>
     <string name="fleet_no_printers_printing">No printers printing</string>
     <string name="fleet_no_printers_idle">No printers idle</string>

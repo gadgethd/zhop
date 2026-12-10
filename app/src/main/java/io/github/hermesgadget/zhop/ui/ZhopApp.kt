@@ -19,8 +19,11 @@ import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.data.AppSettings
 import io.github.hermesgadget.zhop.core.data.FleetRepository
 import io.github.hermesgadget.zhop.core.data.ThemeMode
+import io.github.hermesgadget.zhop.core.ui.PaneMode
+import io.github.hermesgadget.zhop.core.ui.rememberWindowLayout
 import io.github.hermesgadget.zhop.service.PrinterMonitorService
 import io.github.hermesgadget.zhop.ui.addprinter.AddPrinterScreen
+import io.github.hermesgadget.zhop.ui.fleet.FleetDetailPane
 import io.github.hermesgadget.zhop.ui.fleet.FleetScreen
 import io.github.hermesgadget.zhop.ui.printer.FleetPrintDialog
 import io.github.hermesgadget.zhop.ui.printer.FleetPrintOperation
@@ -84,14 +87,26 @@ private fun ZhopApp(keepScreenAwake: Boolean, access: LanAccess) {
     val operation = rememberAppViewModel { FleetPrintViewModel(it.repository) { hasLanPermission(app) } }.operation
     val fleetPrint by operation.state.collectAsStateWithLifecycle()
     val navController = rememberNavController()
+    val windowLayout = rememberWindowLayout()
     NavHost(navController = navController, startDestination = "fleet") {
         composable("fleet") {
             RequireLanAccess(access) {
-                FleetScreen(
-                    onAddPrinter = { navController.navigate("add") },
-                    onOpenPrinter = { id -> navController.navigate("printer/$id") },
-                    onSettings = { navController.navigate("settings") },
-                )
+                if (windowLayout.paneMode == PaneMode.SINGLE) {
+                    FleetScreen(
+                        onAddPrinter = { navController.navigate("add") },
+                        onOpenPrinter = { id -> navController.navigate("printer/$id") },
+                        onSettings = { navController.navigate("settings") },
+                    )
+                } else {
+                    FleetDetailPane(
+                        keepScreenAwake = keepScreenAwake,
+                        fleetPrint = operation,
+                        initialSelectedId = null,
+                        onAddPrinter = { navController.navigate("add") },
+                        onSettings = { navController.navigate("settings") },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
         composable(
@@ -100,12 +115,23 @@ private fun ZhopApp(keepScreenAwake: Boolean, access: LanAccess) {
         ) { entry ->
             RequireLanAccess(access) {
                 val id = entry.arguments?.getString("id").orEmpty()
-                PrinterDetailScreen(
-                    printerId = id,
-                    keepScreenAwake = keepScreenAwake,
-                    onBack = { navController.popBackStack() },
-                    fleetPrint = operation,
-                )
+                if (windowLayout.paneMode == PaneMode.SINGLE) {
+                    PrinterDetailScreen(
+                        printerId = id,
+                        keepScreenAwake = keepScreenAwake,
+                        onBack = { navController.popBackStack() },
+                        fleetPrint = operation,
+                    )
+                } else {
+                    FleetDetailPane(
+                        keepScreenAwake = keepScreenAwake,
+                        fleetPrint = operation,
+                        initialSelectedId = id,
+                        onAddPrinter = { navController.navigate("add") },
+                        onSettings = { navController.navigate("settings") },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
         composable("add") {
