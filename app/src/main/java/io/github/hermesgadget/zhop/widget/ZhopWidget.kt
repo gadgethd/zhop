@@ -52,7 +52,7 @@ class ZhopWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun WidgetBody(state: WidgetPresentation) {
+internal fun WidgetBody(state: WidgetPresentation) {
     val size = LocalSize.current
     val active = state.activePrinters.firstOrNull()
     when {
@@ -640,7 +640,7 @@ internal fun CardDivider() {
 
 internal fun printerCountLabel(context: Context, count: Int): String =
     if (count == 1) context.getString(R.string.widget_printer_count_one)
-    else context.getString(R.string.widget_printer_count_many, count)
+    else context.resources.getQuantityString(R.plurals.widget_printer_count_many, count, count)
 
 internal fun durationShort(context: Context, seconds: Long): String {
     val minutes = (seconds / 60).coerceAtLeast(0)

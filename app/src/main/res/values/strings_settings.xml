@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Settings screen and dialogs. -->
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
@@ -42,7 +42,10 @@
     <string name="settings_move_down">Move down</string>
     <string name="settings_printer_groups">Printer groups</string>
     <string name="settings_no_groups">No groups yet. Group printers to filter the fleet view.</string>
-    <string name="settings_printer_count">%1$d printers</string>
+    <plurals name="settings_printer_count">
+        <item quantity="one">%1$d printer</item>
+        <item quantity="other">%1$d printers</item>
+    </plurals>
     <string name="settings_delete_group">Delete %1$s</string>
     <string name="settings_new_group">New group</string>
     <string name="settings_backup">Backup</string>
@@ -77,6 +80,7 @@
 
     <!-- Per-printer notification settings. -->
     <string name="settings_per_printer_notifications">Per-printer notifications</string>
+    <string name="settings_section_notifications">Notifications</string>
     <string name="settings_per_printer_summary">Override the global event switches for one printer. Muting always wins.</string>
     <string name="settings_no_printers_configured_period">No printers configured.</string>
     <string name="settings_low_spool_threshold">Low-spool threshold</string>
@@ -140,7 +144,7 @@
     <string name="addprinter_bambu_lan_help">Normal LAN-only pairing: enter the printer IP, serial number and the access code shown on the printer. Live status, notifications, controls, AMS, the SD-card library and the A1/P1 camera work directly. Some firmware versions require LAN Only mode plus Developer Mode for controls; X1 cameras and print history need Bambuddy.</string>
     <string name="addprinter_name_optional">Printer name (optional)</string>
     <string name="addprinter_serial_number">Printer serial number</string>
-    <string name="addprinter_serial_placeholder">0309...</string>
+    <string name="addprinter_serial_placeholder">0309…</string>
     <string name="addprinter_lan_access_code">LAN access code</string>
     <string name="addprinter_api_key_optional">API key (optional)</string>
     <string name="addprinter_testing">Testing…</string>
@@ -153,7 +157,7 @@
     <string name="addprinter_footer">Zhop only talks to devices on your local network. No cloud account or telemetry.</string>
 
     <!-- Fleet screen. -->
-    <string name="fleet_status_summary">%1$d printing · %2$d idle · %3$d offline</string>
+    <string name="fleet_status_summary" tools:ignore="PluralsCandidate">%1$d printing · %2$d idle · %3$d offline</string>
     <string name="fleet_add_printer">Add printer</string>
     <string name="fleet_all_groups">All groups</string>
     <string name="fleet_filter_all">All</string>
@@ -164,6 +168,7 @@
     <string name="fleet_no_printers_title">No printers yet</string>
     <string name="fleet_no_printers_body">Add a Klipper printer through Moonraker, or import Bambu printers from Bambuddy.</string>
     <string name="fleet_load_demo_fleet">Load demo fleet</string>
+    <string name="fleet_select_printer">Select a printer</string>
     <string name="fleet_no_printers_group">No printers in this group</string>
     <string name="fleet_no_printers_printing">No printers printing</string>
     <string name="fleet_no_printers_idle">No printers idle</string>

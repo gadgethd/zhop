@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.hermesgadget.zhop.R
@@ -220,7 +221,7 @@ internal fun PrinterFilesContent(
 
     if (showBatchDelete) {
         ConfirmFileAction(
-            title = stringResource(R.string.printer_delete_files_title, selectedFiles.size),
+            title = pluralStringResource(R.plurals.printer_delete_files_title, selectedFiles.size, selectedFiles.size),
             body = stringResource(R.string.printer_delete_files_body),
             confirmLabel = stringResource(R.string.common_delete),
             destructive = true,

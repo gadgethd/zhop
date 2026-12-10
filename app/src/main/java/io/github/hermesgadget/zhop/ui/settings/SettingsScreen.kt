@@ -9,10 +9,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
@@ -25,6 +31,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,10 +42,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -47,6 +57,9 @@ import io.github.hermesgadget.zhop.R
 import io.github.hermesgadget.zhop.core.data.ThemeMode
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
 import io.github.hermesgadget.zhop.core.model.PrinterProfile
+import io.github.hermesgadget.zhop.core.ui.PaneMode
+import io.github.hermesgadget.zhop.core.ui.WindowLayout
+import io.github.hermesgadget.zhop.core.ui.rememberWindowLayout
 import io.github.hermesgadget.zhop.ui.components.SectionCard
 import io.github.hermesgadget.zhop.ui.components.uiSpec
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
@@ -61,9 +74,12 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = rememberAppViewModel {
         SettingsViewModel(it.repository, it.settingsStore, it.widgetPublisher)
     },
+    windowLayout: WindowLayout = rememberWindowLayout(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    var selectedSection by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
+    val visibleSection = if (windowLayout.paneMode == PaneMode.SINGLE) null else selectedSection
     var pendingDelete by remember { mutableStateOf<PrinterProfile?>(null) }
     var pendingGroupDelete by remember { mutableStateOf<PrinterGroup?>(null) }
     var editingPrinter by remember { mutableStateOf<PrinterProfile?>(null) }
@@ -122,10 +138,29 @@ fun SettingsScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (windowLayout.paneMode == PaneMode.STACKED) {
+                SettingsSectionRail(
+                    selected = selectedSection,
+                    onSelect = { selectedSection = it },
+                    horizontal = true,
+                )
+                if (windowLayout.horizontalHingeHeightDp > 0) {
+                    Spacer(Modifier.height(windowLayout.horizontalHingeHeightDp.dp))
+                }
+            }
+            Row(Modifier.fillMaxSize()) {
+                if (windowLayout.paneMode == PaneMode.SIDE_BY_SIDE) {
+                    SettingsSectionRail(
+                        selected = selectedSection,
+                        onSelect = { selectedSection = it },
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+            if (visibleSection == null || visibleSection == SettingsSection.APPEARANCE) {
             item {
                 SectionCard(stringResource(R.string.settings_appearance)) {
                     Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.labelLarge)
@@ -166,7 +201,9 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
 
+            if (visibleSection == null || visibleSection == SettingsSection.MONITORING) {
             item {
                 SectionCard(stringResource(R.string.settings_monitoring)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -283,7 +320,9 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
 
+            if (visibleSection == null || visibleSection == SettingsSection.PRINTERS) {
             item {
                 SectionCard(stringResource(R.string.settings_printers)) {
                     if (profiles.isEmpty()) {
@@ -336,7 +375,9 @@ fun SettingsScreen(
                     }
                 }
             }
+            }
 
+            if (visibleSection == null || visibleSection == SettingsSection.GROUPS) {
             item {
                 SectionCard(stringResource(R.string.settings_printer_groups)) {
                     if (settings.groups.isEmpty()) {
@@ -351,7 +392,7 @@ fun SettingsScreen(
                                 Column(Modifier.weight(1f)) {
                                     Text(group.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        stringResource(R.string.settings_printer_count, group.printerIds.size),
+                                        pluralStringResource(R.plurals.settings_printer_count, group.printerIds.size, group.printerIds.size),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -369,7 +410,9 @@ fun SettingsScreen(
                     }) { Text(stringResource(R.string.settings_new_group)) }
                 }
             }
+            }
 
+            if (visibleSection == null || visibleSection == SettingsSection.BACKUP) {
             item {
                 SectionCard(stringResource(R.string.settings_backup)) {
                     Text(
@@ -382,7 +425,9 @@ fun SettingsScreen(
                     AutomaticBackupControls(settings.automaticBackup)
                 }
             }
+            }
 
+            if (visibleSection == null || visibleSection == SettingsSection.NOTIFICATIONS) {
             item {
                 PrinterNotificationSettingsSection(
                     profiles = profiles,
@@ -391,12 +436,17 @@ fun SettingsScreen(
                     onLowSpoolThresholdChanged = viewModel::setLowSpoolThresholdPercent,
                 )
             }
+            }
 
+            if (visibleSection == null || visibleSection == SettingsSection.ABOUT) {
             item {
                 SectionCard(stringResource(R.string.settings_about)) {
                     Text(stringResource(R.string.settings_about_version, io.github.hermesgadget.zhop.BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.settings_about_description), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.settings_about_license), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            }
                 }
             }
         }
@@ -507,5 +557,41 @@ private fun NotificationToggle(
             )
         }
         androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingsSectionRail(
+    selected: SettingsSection,
+    onSelect: (SettingsSection) -> Unit,
+    modifier: Modifier = Modifier,
+    horizontal: Boolean = false,
+) {
+    if (horizontal) {
+        LazyRow(
+            modifier = modifier.fillMaxWidth().testTag("settings-section-strip").padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(SettingsSection.entries, key = { it.name }) { section ->
+                FilterChip(
+                    selected = section == selected,
+                    onClick = { onSelect(section) },
+                    label = { Text(stringResource(section.titleRes)) },
+                    leadingIcon = { Icon(section.icon, contentDescription = null) },
+                )
+            }
+        }
+    } else {
+        LazyColumn(modifier = modifier.width(240.dp).fillMaxHeight().testTag("settings-section-rail").padding(vertical = 8.dp)) {
+            items(SettingsSection.entries, key = { it.name }) { section ->
+                NavigationDrawerItem(
+                    label = { Text(stringResource(section.titleRes)) },
+                    icon = { Icon(section.icon, contentDescription = null) },
+                    selected = section == selected,
+                    onClick = { onSelect(section) },
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
     }
 }

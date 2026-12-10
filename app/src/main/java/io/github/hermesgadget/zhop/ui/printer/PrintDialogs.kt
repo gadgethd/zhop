@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -193,7 +194,7 @@ internal fun FleetPrintDialog(operation: FleetPrintOperation, state: FleetPrintS
             },
             confirmButton = {
                 TextButton(onClick = { operation.start(state.id) }, enabled = state.selected.isNotEmpty()) {
-                    Text(if (state.selected.size <= 1) stringResource(R.string.printer_start_print) else stringResource(R.string.printer_start_n_prints, state.selected.size))
+                    Text(if (state.selected.size <= 1) stringResource(R.string.printer_start_print) else pluralStringResource(R.plurals.printer_start_n_prints, state.selected.size, state.selected.size))
                 }
             },
             dismissButton = { TextButton(onClick = { operation.dismiss(state.id) }) { Text(stringResource(R.string.common_cancel)) } },

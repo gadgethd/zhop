@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -310,7 +311,7 @@ private fun PresetForm(
 @Composable
 private fun PresetError.message(): String = when (this) {
     PresetError.BLANK_NAME -> stringResource(R.string.printer_error_enter_name)
-    PresetError.NAME_TOO_LONG -> stringResource(R.string.printer_error_name_too_long, CustomPresets.MAX_NAME_LENGTH)
+    PresetError.NAME_TOO_LONG -> pluralStringResource(R.plurals.printer_error_name_too_long, CustomPresets.MAX_NAME_LENGTH, CustomPresets.MAX_NAME_LENGTH)
     PresetError.DUPLICATE_NAME -> stringResource(R.string.printer_error_duplicate_name)
     PresetError.NOZZLE_NOT_A_NUMBER -> stringResource(R.string.printer_error_whole_number)
     PresetError.NOZZLE_OUT_OF_RANGE ->

@@ -3,6 +3,7 @@ package io.github.hermesgadget.zhop
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -87,7 +88,24 @@ class AppNavigationTest {
     fun settingsScreenOpens() {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.onNodeWithText("Theme").assertIsDisplayed()
+        // Wide layouts show one section at a time behind a rail; compact shows all sections.
+        if (nodesWithText("Background monitoring").isEmpty()) {
+            compose.onAllNodesWithText("Monitoring").onFirst().performClick()
+        }
+        compose.waitUntil(10_000) { nodesWithText("Background monitoring").isNotEmpty() }
         compose.onNodeWithText("Background monitoring").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsSectionSelectionSurvivesRecreate() {
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitUntil(10_000) { nodesWithText("Theme").isNotEmpty() }
+        if (compose.onAllNodesWithTag("settings-section-rail").fetchSemanticsNodes().isEmpty()) return
+        compose.onNodeWithText("Backup").performClick()
+        compose.waitUntil(10_000) { nodesWithText("Export backup").isNotEmpty() }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(15_000) { nodesWithText("Export backup").isNotEmpty() }
+        compose.onNodeWithText("Export backup").assertIsDisplayed()
     }
 
     @Test

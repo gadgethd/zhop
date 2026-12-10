@@ -6,7 +6,7 @@ what is built, partial, missing, excluded, or a Bambuddy gap.
 
 ## Live baseline
 
-- Zhop `0.4.1`; 310 JVM tests + 6 instrumentation tests, 0 failures; lint 0 errors.
+- Zhop `0.5.0`; 316 JVM tests + 22 instrumentation tests, 0 failures; lint 0 errors / 0 warnings.
 - Android test device: Android 13 phone; no device identifiers retained.
 - Moonraker printer: Klipper/Voron with a Mainsail webcam.
 - Bambuddy: two Bambu Lab A1 mini printers on the lab LAN.

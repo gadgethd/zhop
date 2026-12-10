@@ -3,6 +3,7 @@ package io.github.hermesgadget.zhop.ui.printer
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,8 @@ import io.github.hermesgadget.zhop.ZhopApplication
 import io.github.hermesgadget.zhop.core.camera.cameraTemperatureText
 import io.github.hermesgadget.zhop.core.camera.cameraViews
 import io.github.hermesgadget.zhop.core.data.AppSettings
+import io.github.hermesgadget.zhop.core.ui.PaneMode
+import io.github.hermesgadget.zhop.core.ui.rememberWindowLayout
 import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
@@ -76,6 +79,7 @@ internal fun PrinterDetailScreen(
     keepScreenAwake: Boolean = false,
     onBack: () -> Unit,
     fleetPrint: FleetPrintOperation,
+    showBackButton: Boolean = true,
     viewModel: PrinterDetailViewModel = printerDetailViewModel(printerId),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -85,6 +89,7 @@ internal fun PrinterDetailScreen(
     val timelapsePreferences = appSettings.timelapsePreferences[printerId] ?: TimelapsePreferences()
     val timelapseState = rememberLocalTimelapseState(printerId, snapshot, timelapsePreferences)
     val scope = rememberCoroutineScope()
+    val windowLayout = rememberWindowLayout()
     val console by viewModel.console.collectAsStateWithLifecycle()
     val cameras = snapshot.cameraViews()
     val primaryCamera = cameras.firstOrNull()
@@ -124,8 +129,10 @@ internal fun PrinterDetailScreen(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                        }
                     }
                 },
                 title = {
@@ -179,6 +186,9 @@ internal fun PrinterDetailScreen(
                 )
             }
             val largeText = LocalConfiguration.current.fontScale >= 1.15f
+            if (windowLayout.paneMode == PaneMode.STACKED && windowLayout.horizontalHingeHeightDp > 0) {
+                Spacer(Modifier.height(windowLayout.horizontalHingeHeightDp.dp))
+            }
             if (largeText) {
                 PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(selectedTab), edgePadding = 0.dp) {
                     tabs.forEach { tab ->

@@ -202,7 +202,7 @@ class PrinterMonitorService : Service() {
         val title = when {
             failedCount > 0 -> getString(R.string.notification_summary_title_attention)
             state.printingCount() > 1 ->
-                getString(R.string.notification_summary_title_printing_many, state.printingCount())
+                resources.getQuantityString(R.plurals.notification_summary_title_printing_many, state.printingCount(), state.printingCount())
             active?.printerState == PrinterState.PRINTING ->
                 getString(R.string.notification_summary_title_printing)
             active?.printerState == PrinterState.PAUSED ->
@@ -215,18 +215,18 @@ class PrinterMonitorService : Service() {
             failedCount > 0 -> if (failedCount == 1) {
                 getString(R.string.notification_summary_attention_one)
             } else {
-                getString(R.string.notification_summary_attention_many, failedCount)
+                resources.getQuantityString(R.plurals.notification_summary_attention_many, failedCount, failedCount)
             }
             active == null && state.printers.isEmpty() ->
                 getString(R.string.notification_summary_starting)
             active == null && offlineCount == state.printers.size ->
                 if (state.printers.size == 1) {
-                    getString(R.string.notification_summary_offline_one, state.printers.size)
+                    resources.getQuantityString(R.plurals.notification_summary_offline, state.printers.size, state.printers.size)
                 } else {
-                    getString(R.string.notification_summary_offline_many, state.printers.size)
+                    resources.getQuantityString(R.plurals.notification_summary_offline, state.printers.size, state.printers.size)
                 }
             active == null ->
-                getString(R.string.notification_summary_all_quiet, state.printers.size)
+                resources.getQuantityString(R.plurals.notification_summary_all_quiet, state.printers.size, state.printers.size)
             else -> buildString {
                 append(active.name)
                 active.progress?.let { append(" · ${getString(R.string.widget_percent, it)}") }

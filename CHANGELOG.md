@@ -2,6 +2,24 @@
 
 All notable changes to Zhop.
 
+## [0.5.0] - 2026-12-10
+
+### Added
+
+- Adaptive two-pane layouts: the fleet list and printer detail share the screen on tablets and unfolded foldables, and Settings uses a section rail instead of one long column.
+- Book and tabletop posture handling with real hinge-aware spacing, so interactive content does not sit under a fold.
+- Accessibility semantics (headings and merged labels) plus automated Espresso accessibility checks.
+- Glance composition tests for the fleet, single-printer and active-print widgets at small, medium and large sizes.
+
+### Changed
+
+- Fleet filter chips wrap onto multiple lines instead of scrolling off the edge of a narrow list pane.
+- Count strings use Android plurals; lint is now clean.
+
+### Fixed
+
+- Printer selection and the selected Settings section survive fold/unfold and activity recreation.
+
 ## [0.4.1] - 2026-12-09
 
 ### Added
