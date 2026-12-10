@@ -651,7 +651,7 @@ private fun LargePrinter(printer: WidgetPrinter, state: WidgetPresentation, head
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(context.getString(R.string.widget_label_fleet), style = sectionLabelStyle(), maxLines = 1)
                     Spacer(GlanceModifier.defaultWeight())
-                    Text(context.getString(R.string.widget_printer_count_many, state.printers.size), style = metaStyle(), maxLines = 1)
+                    Text(context.resources.getQuantityString(R.plurals.widget_printer_count_many, state.printers.size, state.printers.size), style = metaStyle(), maxLines = 1)
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 FooterRow(left = context.getString(R.string.widget_open_zhop), updated = printer.lastSeenAt)

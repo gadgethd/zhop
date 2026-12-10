@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,7 @@ internal fun LocalMaintenanceCard(profile: PrinterProfile) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val refreshed = ledger?.refreshedAt
         if (record != null && refreshed != null) {
-            Text(stringResource(R.string.printer_maintenance_totals, record.completedPrints, hours(record.printSeconds)))
+            Text(pluralStringResource(R.plurals.printer_maintenance_totals, record.completedPrints.toInt(), record.completedPrints.toInt(), hours(record.printSeconds)))
             Text(stringResource(R.string.printer_maintenance_last_refreshed, whenText(refreshed)), style = MaterialTheme.typography.bodySmall)
             if (ledger?.historyReduced == true) {
                 Text(stringResource(R.string.printer_maintenance_history_shrank))
@@ -82,7 +83,7 @@ internal fun LocalMaintenanceCard(profile: PrinterProfile) {
             }
         } else if (!busy) Text(stringResource(R.string.printer_maintenance_no_usage))
         val intervals = listOfNotNull(
-            record?.intervalPrints?.let { stringResource(R.string.printer_maintenance_prints_count, it) },
+            record?.intervalPrints?.let { pluralStringResource(R.plurals.printer_maintenance_prints_count, it.toInt(), it.toInt()) },
             record?.intervalPrintSeconds?.let { stringResource(R.string.printer_maintenance_print_hours, hours(it)) },
         )
         if (intervals.isNotEmpty()) Text(stringResource(R.string.printer_maintenance_remind_after, intervals.joinToString(stringResource(R.string.printer_maintenance_or))))
@@ -131,7 +132,7 @@ internal fun LocalMaintenanceCard(profile: PrinterProfile) {
             onDismissRequest = { history = false }, title = { Text(stringResource(R.string.printer_maintenance_service_history)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 record?.serviceHistory?.asReversed()?.forEach { event ->
-                    Text(stringResource(R.string.printer_maintenance_history_row, whenText(event.servicedAtEpochMillis), event.completedPrints, hours(event.printSeconds)))
+                    Text(pluralStringResource(R.plurals.printer_maintenance_history_row, event.completedPrints.toInt(), whenText(event.servicedAtEpochMillis), event.completedPrints.toInt(), hours(event.printSeconds)))
                 }
             } },
             confirmButton = { TextButton(onClick = { history = false }) { Text(stringResource(R.string.common_close)) } },

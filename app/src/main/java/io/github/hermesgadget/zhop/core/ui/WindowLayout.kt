@@ -5,7 +5,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.separatingHorizontalHingeBounds
 import androidx.compose.material3.adaptive.separatingVerticalHingeBounds
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 
@@ -43,14 +42,9 @@ fun rememberWindowLayout(): WindowLayout {
     val posture = adaptiveInfo.windowPosture
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
-    val configuration = LocalConfiguration.current
 
-    val widthPx = containerSize.width.takeIf { it > 0 } ?: configuration.screenWidthDp
-    val heightPx = containerSize.height.takeIf { it > 0 } ?: configuration.screenHeightDp
-    val isContainerPixels = containerSize.width > 0
-
-    val widthDp = if (isContainerPixels) with(density) { widthPx.toDp().value.toInt() } else widthPx
-    val heightDp = if (isContainerPixels) with(density) { heightPx.toDp().value.toInt() } else heightPx
+    val widthDp = with(density) { containerSize.width.toDp().value.toInt() }
+    val heightDp = with(density) { containerSize.height.toDp().value.toInt() }
 
     val vertical = posture.separatingVerticalHingeBounds.firstOrNull()
     val horizontal = posture.separatingHorizontalHingeBounds.firstOrNull()

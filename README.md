@@ -159,13 +159,14 @@ See [`docs/architecture.md`](docs/architecture.md) for details. Domain vocabular
 
 - v0.1 — fleet dashboard, two drivers, live cameras, PNG file previews, core controls, files, AMS view, themes.
 - v0.3 — renamed to Zhop (previous working name LayerFleet); ships the local Mobileraker-parity build: macros/presets/pins, full file manager, jobs/history/queue, local notifications, full-screen cameras, bed mesh, G-code viewer, timelapse, printer groups, fleet print, backup/restore.
-- v0.4 — print readiness, offline HMS explanations, scheduling, maintenance ledger, local timelapse and temperature overlay, per-printer notifications, automatic backups, HTTPS/user CAs, custom presets, R8 release builds, string extraction and instrumentation tests. Tablet pass complete; signing and publish approval remain.
-- Later — tablet layout polish (two-pane settings and wider card grids), localization, iOS, Wear OS.
+- v0.4 — print readiness, offline HMS explanations, scheduling, maintenance ledger, local timelapse and temperature overlay, per-printer notifications, automatic backups, HTTPS/user CAs, custom presets, R8 release builds, string extraction and instrumentation tests. Tablet pass complete; signed releases published.
+- v0.5 — adaptive tablet and foldable layouts (list-detail fleet, two-pane settings, book and tabletop postures), accessibility pass, widget composition tests, lint clean.
+- Later — localization, iOS, Wear OS.
 
 ## Licence
 
 GPL-3.0-or-later. See [`LICENSE`](LICENSE) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-See [`docs/ui-audit.md`](docs/ui-audit.md) for the UI pass and frame measurements, and [`docs/release-audit.md`](docs/release-audit.md) for the current release-gate result: conditional pass for internal/debug use, with signing and tablet validation still open.
+See [`docs/ui-audit.md`](docs/ui-audit.md) for the UI pass and frame measurements, and [`docs/release-audit.md`](docs/release-audit.md) for the current release-gate result: signed builds pass, with fleet-print execution and a physical-device spot check still open.
 
 Zhop is an independent project. Klipper, Moonraker, Bambu Lab, and Bambuddy are separate projects with their own licences and trademarks.

@@ -23,9 +23,9 @@ fun AdaptiveTwoPane(
     layout: WindowLayout,
     first: @Composable () -> Unit,
     second: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
     single: @Composable () -> Unit = first,
     firstPaneWidth: Dp = 360.dp,
-    modifier: Modifier = Modifier,
 ) {
     when (layout.paneMode) {
         PaneMode.SINGLE -> Box(modifier.fillMaxSize()) { single() }
