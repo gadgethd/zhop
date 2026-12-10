@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 
@@ -12,6 +13,12 @@ class FleetAdaptiveTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun requireWideLayout() {
+        var widthDp = 0
+        compose.activityRule.scenario.onActivity { widthDp = it.resources.configuration.screenWidthDp }
+        Assume.assumeTrue("wide-screen layout only", widthDp >= 600)
+    }
 
     private fun nodesWithText(text: String) =
         compose.onAllNodesWithText(text).fetchSemanticsNodes()
@@ -29,6 +36,7 @@ class FleetAdaptiveTest {
 
     @Test
     fun wideTapShowsListAndDetailTogether() {
+        requireWideLayout()
         ensureDemoFleet()
         compose.onAllNodesWithText("Workshop A1 mini").onFirst().performClick()
         compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }
@@ -39,6 +47,7 @@ class FleetAdaptiveTest {
 
     @Test
     fun backClearsSelectionBeforeLeavingTheScreen() {
+        requireWideLayout()
         ensureDemoFleet()
         compose.onAllNodesWithText("Workshop A1 mini").onFirst().performClick()
         compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }
@@ -51,6 +60,7 @@ class FleetAdaptiveTest {
 
     @Test
     fun selectionSurvivesRecreate() {
+        requireWideLayout()
         ensureDemoFleet()
         compose.onAllNodesWithText("Workshop A1 mini").onFirst().performClick()
         compose.waitUntil(10_000) { nodesWithText("Overview").isNotEmpty() }

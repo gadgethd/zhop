@@ -2,7 +2,7 @@
 
 A modern, LAN-only Android dashboard for a mixed 3D-printer fleet. One screen for Klipper machines through Moonraker and Bambu Lab printers either directly over LAN-only MQTT or through [Bambuddy](https://github.com/maziggy/bambuddy).
 
-**Status:** v0.4.1 development build. Built with Kotlin and Jetpack Compose (Material 3 Expressive), no cloud, no telemetry, no accounts.
+**Status:** v0.5.0 development build. Built with Kotlin and Jetpack Compose (Material 3 Expressive), no cloud, no telemetry, no accounts.
 
 ## Screenshots
 
