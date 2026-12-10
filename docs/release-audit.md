@@ -14,6 +14,7 @@ The app builds cleanly, passes its JVM and instrumentation suites across phone, 
 | Android lint | **0 errors / 0 warnings** (`app/lint.xml` documents the adaptive-icon qualifier exception) |
 | Release APK | **4.4 MB**, signed with the project release key, R8 + resource shrinking; `versionCode 8`, `versionName 0.5.0`, minSdk 26, targetSdk 37 |
 | Debug APK | 28 MB (pre-0.5 baseline; size unchanged) |
+| Install and smoke test | **PASS** — signed 4.4 MB release APK installed on API 34; empty fleet, Settings and Add printer exercised; no R8 class/method errors or crashes |
 | v0.5.0 features | Two-pane fleet list-detail, two-pane Settings, fold posture handling, accessibility semantics/checks, Glance widget composition tests |
 | Foldable pass | Unfolded (674 dp) list-detail and Settings rail verified visually; book posture side-by-side verified; tabletop stacking covered by injected-posture tests (emulator does not expose a non-flat hinge to apps — see below) |
 | 200% font pass | Fleet, detail, tabs and Settings readable without text collisions on the unfolded foldable |
