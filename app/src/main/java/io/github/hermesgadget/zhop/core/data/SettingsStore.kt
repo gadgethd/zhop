@@ -15,7 +15,6 @@ import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
 import io.github.hermesgadget.zhop.core.model.PrinterNotificationOverrides
 import io.github.hermesgadget.zhop.core.model.TemperaturePreset
-import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -49,7 +48,6 @@ data class AppSettings(
     val offPeakWindow: LocalTimeWindow? = null,
     val schedulingEnabled: Boolean = false,
     val cameraTemperatureOverlayEnabled: Boolean = false,
-    val timelapsePreferences: Map<String, TimelapsePreferences> = emptyMap(),
     val automaticBackup: AutomaticBackupSettings = AutomaticBackupSettings(),
     val macroPreferences: Map<String, MacroPreferences> = emptyMap(),
 )
@@ -78,7 +76,6 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
     private val offPeakWindowKey = stringPreferencesKey("off_peak_window")
     private val schedulingEnabledKey = booleanPreferencesKey("scheduling_enabled")
     private val cameraTemperatureOverlayKey = booleanPreferencesKey("camera_temperature_overlay_enabled")
-    private val timelapsePreferencesKey = stringPreferencesKey("timelapse_preferences")
     private val automaticBackupKey = stringPreferencesKey("automatic_backup")
     private val macroPreferencesKey = stringPreferencesKey("macro_preferences")
 
@@ -112,8 +109,6 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
                 offPeakWindow = prefs.decodeSetting(offPeakWindowKey),
                 schedulingEnabled = prefs[schedulingEnabledKey] ?: false,
                 cameraTemperatureOverlayEnabled = prefs[cameraTemperatureOverlayKey] ?: false,
-                timelapsePreferences = prefs.decodeSetting<Map<String, TimelapsePreferences>>(timelapsePreferencesKey)
-                    .orEmpty(),
                 automaticBackup = prefs.decodeSetting(automaticBackupKey) ?: AutomaticBackupSettings(),
                 macroPreferences = prefs.decodeSetting<Map<String, MacroPreferences>>(macroPreferencesKey).orEmpty(),
             )
@@ -206,10 +201,6 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
 
     suspend fun setCameraTemperatureOverlayEnabled(enabled: Boolean) {
         dataStore.edit { it[cameraTemperatureOverlayKey] = enabled }
-    }
-
-    suspend fun setTimelapsePreferences(printerId: String, preferences: TimelapsePreferences?) {
-        setPrinterSetting(timelapsePreferencesKey, printerId, preferences)
     }
 
     suspend fun setAutomaticBackup(settings: AutomaticBackupSettings) {

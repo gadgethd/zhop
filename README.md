@@ -33,7 +33,7 @@ More captures in [`docs/screenshots/`](docs/screenshots/README.md). The screensh
 - **Jobs** — print history with print-again, plus the printer's queue with start, pause, reorder and removal.
 - **Offline HMS explanations** — known Bambu error codes get a plain-English cause and suggested action; unknown codes retain their raw code.
 - **Scheduling and maintenance** — one-shot approximate scheduled starts for Moonraker/Bambuddy, plus a local Moonraker maintenance ledger.
-- **Local timelapse and temperature overlay** — opt-in camera recordings with retention, and an optional nozzle/bed overlay on the live camera.
+- **Temperature overlay** — an optional nozzle/bed overlay on the live camera.
 - **Automatic local backups** — scheduled JSON exports to a user-selected SAF folder, secret-safe by default, with retention.
 - **Per-printer notifications** — event and low-spool overrides per printer, with a configurable low-spool threshold.
 - **Custom presets and macro shortcuts** — persisted temperature presets and recent/favourite macros while keeping printer grouping.

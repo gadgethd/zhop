@@ -30,10 +30,8 @@ fun PrinterOverviewContent(
     profile: PrinterProfile?,
     snapshot: PrinterSnapshot,
     modifier: Modifier = Modifier,
-    localTimelapseControls: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        localTimelapseControls?.invoke()
         PrinterDiagnosticsCard(profile, snapshot, Modifier.padding(horizontal = 16.dp))
         NowPrinting(snapshot, Modifier.padding(horizontal = 16.dp))
         OverviewDetails(snapshot)

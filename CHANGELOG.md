@@ -20,6 +20,10 @@ All notable changes to Zhop.
 
 - Printer selection and the selected Settings section survive fold/unfold and activity recreation.
 
+### Removed
+
+- Local timelapse recording. It recorded only while a printer was open in the app, which made it unreliable and cluttered the Overview; printer-side timelapse files remain available under Jobs.
+
 ## [0.4.1] - 2026-12-09
 
 ### Added

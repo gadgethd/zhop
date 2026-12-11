@@ -289,30 +289,7 @@
     <string name="printer_mesh_dimensions" tools:ignore="PluralsCandidate">%1$s × %2$s mm · %3$d × %4$d points · %5$s mm spread</string>
 
     <!-- Printer detail: local timelapses. -->
-    <string name="printer_local_timelapses">Local timelapses</string>
-    <string name="printer_timelapse_body">Records only while this printer is open in Zhop. Clips stay on this device.</string>
-    <string name="printer_recording_off">Recording is off</string>
-    <string name="printer_storage_unavailable">Device storage is unavailable</string>
-    <string name="printer_storage_limit">Storage limit reached. Delete a clip to make room.</string>
-    <string name="printer_camera_unavailable_stopped">Camera unavailable. Recording stopped.</string>
-    <string name="printer_recording_save_failed">Couldn’t save the recording.</string>
-    <string name="printer_recording_already_open">A recording is already open.</string>
-    <string name="printer_recording_paused">Recording paused</string>
-    <string name="printer_recording_active">Recording timelapse</string>
-    <string name="printer_no_camera">No camera available</string>
-    <string name="printer_waiting_for_print">Waiting for a print</string>
-    <string name="printer_turn_off_recording">Turn off recording</string>
-    <string name="printer_record_while_printing">Record while printing</string>
-    <string name="printer_frame_every">One frame every %1$d s</string>
-    <string name="printer_seconds">%1$d s</string>
     <string name="printer_play">Play</string>
-    <string name="printer_delete_clip_title">Delete this clip?</string>
-    <string name="printer_delete_clip_body">This removes the recording from this device.</string>
-    <string name="printer_keep_clip">Keep clip</string>
-    <string name="printer_delete_clip_failed">Couldn’t delete this clip.</string>
-    <string name="printer_delete_clip">Delete clip</string>
-    <string name="printer_local_timelapse">Local timelapse</string>
-    <string name="printer_play_clip_failed">Couldn’t play this clip.</string>
 
     <!-- Printer detail: start and fleet print dialogs. -->
     <string name="printer_start_print_title">Start print?</string>

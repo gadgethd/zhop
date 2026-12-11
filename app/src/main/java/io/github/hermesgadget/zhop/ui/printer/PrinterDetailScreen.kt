@@ -56,7 +56,6 @@ import io.github.hermesgadget.zhop.core.model.Capability
 import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterCommand
 import io.github.hermesgadget.zhop.core.model.PrinterState
-import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
 import io.github.hermesgadget.zhop.ui.components.LiveCamera
 import io.github.hermesgadget.zhop.ui.components.StateChip
 import io.github.hermesgadget.zhop.ui.rememberAppViewModel
@@ -86,8 +85,6 @@ internal fun PrinterDetailScreen(
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext as ZhopApplication
     val appSettings by app.container.settingsStore.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
-    val timelapsePreferences = appSettings.timelapsePreferences[printerId] ?: TimelapsePreferences()
-    val timelapseState = rememberLocalTimelapseState(printerId, snapshot, timelapsePreferences)
     val scope = rememberCoroutineScope()
     val windowLayout = rememberWindowLayout()
     val console by viewModel.console.collectAsStateWithLifecycle()
@@ -214,18 +211,6 @@ internal fun PrinterDetailScreen(
                 DetailTab.OVERVIEW -> PrinterOverviewContent(
                     profile = profile,
                     snapshot = snapshot,
-                    localTimelapseControls = {
-                        LocalTimelapseControls(
-                            printerId = printerId,
-                            state = timelapseState,
-                            preferences = timelapsePreferences,
-                            onPreferencesChanged = { updated ->
-                                scope.launch {
-                                    app.container.settingsStore.setTimelapsePreferences(printerId, updated)
-                                }
-                            },
-                        )
-                    },
                 )
                 DetailTab.CONTROLS -> PrinterControlsContent(
                     viewModel = viewModel,

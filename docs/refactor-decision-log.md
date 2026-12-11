@@ -100,7 +100,7 @@ These are larger API changes, not local tangles. They remain on the table but we
 - HMS errors have a bundled offline explanation catalog with raw-code fallback.
 - Moonraker/Bambuddy jobs support one-shot approximate scheduling; direct Bambu hides the control.
 - Moonraker gains a local maintenance ledger; Bambu maintenance remains authoritative.
-- Camera supports opt-in local timelapse capture and an optional temperature overlay.
+- Camera supports an optional temperature overlay.
 ### v0.4 phase 2B — notifications, backup, presets and macros
 
 - Per-printer notification overrides and deduplicated low-spool alerts use a pure policy layer; global settings remain the fallback.

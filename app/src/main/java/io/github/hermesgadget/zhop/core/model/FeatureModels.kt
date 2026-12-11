@@ -117,20 +117,6 @@ data class MacroPreferences(
     val order: List<String> = emptyList(),
 )
 
-@Serializable
-data class TimelapsePreferences(
-    val enabled: Boolean = false,
-    val sampleIntervalSeconds: Int = 10,
-    val maxStorageBytes: Long = 1L shl 30,
-    val retentionCount: Int = 10,
-) {
-    init {
-        require(sampleIntervalSeconds > 0) { "Sample interval must be positive" }
-        require(maxStorageBytes > 0) { "Storage cap must be positive" }
-        require(retentionCount > 0) { "Retention count must be positive" }
-    }
-}
-
 /** Device-local SAF destination and job metadata. Do not include this in exported backups. */
 @Serializable
 data class AutomaticBackupSettings(

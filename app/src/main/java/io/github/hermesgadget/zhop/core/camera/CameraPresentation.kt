@@ -1,7 +1,6 @@
 package io.github.hermesgadget.zhop.core.camera
 
 import io.github.hermesgadget.zhop.core.model.PrinterSnapshot
-import io.github.hermesgadget.zhop.core.model.PrinterState
 import io.github.hermesgadget.zhop.core.model.WebcamConfig
 import kotlin.math.roundToInt
 
@@ -26,6 +25,3 @@ internal fun PrinterSnapshot.cameraTemperatureText(enabled: Boolean): String? {
             ?.let { "$name ${it.current.roundToInt()} °C" }
     }.joinToString(" · ").ifEmpty { null }
 }
-
-internal fun PrinterSnapshot.timelapseJobKey(): String? =
-    if (isOnline && (state == PrinterState.PRINTING || state == PrinterState.PAUSED)) job?.filename.orEmpty() else null
