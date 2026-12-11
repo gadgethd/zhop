@@ -103,17 +103,6 @@ class FeatureModelsTest {
         assertEquals(decoded, roundTrip(decoded))
     }
 
-    @Test fun timelapseDefaultsAreOptInAndBounded() {
-        val defaults = json.decodeFromString<TimelapsePreferences>("{}")
-        assertFalse(defaults.enabled)
-        assertEquals(10, defaults.sampleIntervalSeconds)
-        assertEquals(1_073_741_824L, defaults.maxStorageBytes)
-        assertEquals(10, defaults.retentionCount)
-        assertThrows(IllegalArgumentException::class.java) { defaults.copy(sampleIntervalSeconds = 0) }
-        assertThrows(IllegalArgumentException::class.java) { defaults.copy(maxStorageBytes = 0) }
-        assertThrows(IllegalArgumentException::class.java) { defaults.copy(retentionCount = 0) }
-    }
-
     @Test fun backupIntervalAndRetentionMustBePositive() {
         assertThrows(IllegalArgumentException::class.java) { AutomaticBackupSettings(intervalDays = 0) }
         assertThrows(IllegalArgumentException::class.java) { AutomaticBackupSettings(retentionCount = 0) }

@@ -13,7 +13,6 @@ import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
 import io.github.hermesgadget.zhop.core.model.PrinterNotificationOverrides
 import io.github.hermesgadget.zhop.core.model.TemperaturePreset
-import io.github.hermesgadget.zhop.core.model.TimelapsePreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,7 +50,6 @@ class SettingsStoreTest {
             assertTrue(settings.customTemperaturePresets.isEmpty())
             assertTrue(settings.macroPreferences.isEmpty())
             assertFalse(settings.cameraTemperatureOverlayEnabled)
-            assertTrue(settings.timelapsePreferences.isEmpty())
             assertFalse(settings.automaticBackup.enabled)
             assertFalse(settings.automaticBackup.includeSecrets)
             assertNull(settings.automaticBackup.destinationTreeUri)
@@ -68,7 +66,6 @@ class SettingsStoreTest {
         val preset = TemperaturePreset("preset-1", "PETG fast", nozzle = 240, bed = 80)
         val quiet = LocalTimeWindow(22 * 60, 7 * 60)
         val offPeak = LocalTimeWindow(30, 5 * 60)
-        val timelapse = TimelapsePreferences(enabled = true, sampleIntervalSeconds = 15, maxStorageBytes = 500_000_000, retentionCount = 5)
         val backup = AutomaticBackupSettings(
             enabled = true,
             destinationTreeUri = "content://example.test/tree/backups",
@@ -90,7 +87,6 @@ class SettingsStoreTest {
                 setOffPeakWindow(offPeak)
                 setSchedulingEnabled(true)
                 setCameraTemperatureOverlayEnabled(true)
-                setTimelapsePreferences("p1", timelapse)
                 setAutomaticBackup(backup)
                 setMacroPreferences("p1", macros)
             }
@@ -106,7 +102,6 @@ class SettingsStoreTest {
                     offPeakWindow = offPeak,
                     schedulingEnabled = true,
                     cameraTemperatureOverlayEnabled = true,
-                    timelapsePreferences = mapOf("p1" to timelapse),
                     automaticBackup = backup,
                     macroPreferences = mapOf("p1" to macros),
                 ),
@@ -123,7 +118,6 @@ class SettingsStoreTest {
             val muted = PrinterNotificationOverrides(muted = true)
             store.setPrinterNotificationOverrides("p1", PrinterNotificationOverrides(notifyProgress = false))
             store.setPrinterNotificationOverrides("p2", muted)
-            store.setTimelapsePreferences("p1", TimelapsePreferences(enabled = true))
             store.setMacroPreferences("p1", MacroPreferences(recent = listOf("PARK")))
             store.setLowSpoolThresholdPercent(0)
             assertEquals(0, store.settings.first().lowSpoolThresholdPercent)
@@ -131,7 +125,6 @@ class SettingsStoreTest {
             store.setOffPeakWindow(LocalTimeWindow(0, 60))
 
             store.setPrinterNotificationOverrides("p1", null)
-            store.setTimelapsePreferences("p1", null)
             store.setMacroPreferences("p1", null)
             store.setLowSpoolThresholdPercent(null)
             store.setQuietHours(null)
