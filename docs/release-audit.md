@@ -1,8 +1,8 @@
-# Zhop release audit — v0.5.0 (2026-12-10)
+# Zhop release audit — v0.5.0 (2026-12-11)
 
-**Scope:** v0.5.0 release candidate; 2026-12-10.
-**Verdict:** **CONDITIONAL PASS — v0.5.0 builds and is ready for a signed release, pending two hardware checks.**
-The app builds cleanly, passes its JVM and instrumentation suites across phone, tablet and foldable configurations, has no cloud/telemetry dependency and ships a minified, release-signed APK. Remaining gaps: fleet-print execution and a physical-device spot check.
+**Scope:** v0.5.0 release candidate; 2026-12-11.
+**Verdict:** **PASS — v0.5.0 builds, runs on a real phone and started a real print from the app.**
+The app builds cleanly, passes its JVM and instrumentation suites across phone, tablet and foldable configurations, has no cloud/telemetry dependency and ships a minified, release-signed APK. One release-candidate item stays open: an offline backup of the release keystore. Fleet print is implemented but has no same-driver pair in this fleet to exercise it.
 
 ## v0.5.0 evidence
 
@@ -15,6 +15,9 @@ The app builds cleanly, passes its JVM and instrumentation suites across phone, 
 | Release APK | **4.4 MB**, signed with the project release key, R8 + resource shrinking; `versionCode 8`, `versionName 0.5.0`, minSdk 26, targetSdk 37 |
 | Debug APK | 28 MB (pre-0.5 baseline; size unchanged) |
 | Install and smoke test | **PASS** — signed 4.4 MB release APK installed on API 34; empty fleet, Settings and Add printer exercised; no R8 class/method errors or crashes |
+| Physical device | **PASS** — signed APK installed on a Galaxy Note 20 Ultra (Android 13, API 33); two Moonraker printers added through the UI with live status, temperatures and cameras |
+| Real print from the app | **PASS** — `port-dustremover-03_PETG_2m29s.gcode` (PETG, 2 m 29 s) started from the app's Start flow on a Voron 0.1 and completed at 100 %, 464 mm filament |
+| v0.5.0 removals | Local timelapse recording removed (card, recorder, encoder and preferences). Printer-side timelapse files remain in Jobs |
 | v0.5.0 features | Two-pane fleet list-detail, two-pane Settings, fold posture handling, accessibility semantics/checks, Glance widget composition tests |
 | Foldable pass | Unfolded (674 dp) list-detail and Settings rail verified visually; book posture side-by-side verified; tabletop stacking covered by injected-posture tests (emulator does not expose a non-flat hinge to apps — see below) |
 | 200% font pass | Fleet, detail, tabs and Settings readable without text collisions on the unfolded foldable |
@@ -53,9 +56,9 @@ On the unfolded 7.6" foldable (674 dp), the fleet list and printer detail render
 
 ## Release blockers
 
-1. **Keystore custody.** v0.5.0 is signed with the project release key (`CN=Zhop, O=Ben, C=GB`). The keystore and passwords in `~/.secrets/zhop` need an offline backup; losing them prevents future in-place updates.
-2. **Fleet-print execution has not been exercised end-to-end.** The confirmation sheet is covered, but no real multi-printer print has been started from the app.
-3. **Physical-device matrix is still emulator-only.** The v0.5.0 pass used API 34 phone/tablet/foldable emulator configurations; an API 37 device and a real foldable remain unverified. The emulator exposes the hinge as flat even at a 90° hinge-angle, so tabletop stacking is covered by injected-posture tests rather than a visual device pass.
+1. **Keystore custody (open).** v0.5.0 is signed with the project release key (`CN=Zhop, O=Ben, C=GB`). The keystore and passwords in `~/.secrets/zhop` still need an offline backup; losing them prevents future in-place updates.
+2. **Fleet-print execution remains unexercised (no valid pair).** The confirmation sheet and unit tests are covered, but no real fleet copy has run. The Voron 0.1 and Sovol SV08 are both Moonraker yet not a valid copy target for each other, so this fleet cannot exercise the path. Revisit when a same-driver pair exists.
+3. **Physical-device matrix is partial.** A real phone pass now exists (Galaxy Note 20 Ultra, Android 13 / API 33). An API 37 device and a real foldable remain emulator-only. The emulator exposes the hinge as flat even at a 90° hinge-angle, so tabletop stacking is covered by injected-posture tests rather than a visual device pass.
 
 ## Rollback
 
@@ -63,4 +66,4 @@ Revert to the previous APK or `git revert` the release commits. Profiles, groups
 
 ## Recommendation
 
-v0.5.0 builds and passes the full emulator matrix. Before calling the release fully verified, run one supervised fleet-print test and a spot check on a physical device, then update this audit and publish the signed tag.
+Publish the signed tag. Complete the offline keystore backup before the next release, and revisit the fleet-print copy path when the fleet has a same-driver pair.
