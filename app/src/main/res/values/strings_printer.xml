@@ -238,7 +238,7 @@
     <!-- Printer detail: scheduled prints. -->
     <string name="printer_scheduled_prints">Scheduled prints</string>
     <string name="printer_schedule_body">Approximate starts from this phone. Keep it connected to the printer’s network.</string>
-    <string name="printer_schedule_off">Scheduled printing is off.</string>
+    <string name="printer_schedule_needs_enable">Turn on scheduling in Schedule settings to add a print.</string>
     <string name="printer_schedule_settings">Schedule settings</string>
     <string name="printer_schedule_a_print">Schedule a print</string>
     <string name="printer_schedule_status_scheduled">Scheduled</string>
@@ -377,7 +377,9 @@
     <string name="printer_temperature_presets">Temperature presets</string>
     <string name="printer_presets_body">PLA, PETG and ABS stay available on every printer. Custom presets are saved on this device and appear beside them.</string>
     <string name="printer_builtin">Built in</string>
-    <string name="printer_preset_summary">%1$s %2$d/%3$d</string>
+    <string name="printer_preset_summary">%1$s %2$d°/%3$d°</string>
+    <string name="printer_presets_units">nozzle / bed °C</string>
+    <string name="printer_pending_percent">Now %1$d%% · set %2$d%%</string>
     <string name="printer_custom">Custom</string>
     <string name="printer_add_preset">Add preset</string>
     <string name="printer_presets_empty">No custom presets yet. Add one for a filament or a temperature you use often.</string>

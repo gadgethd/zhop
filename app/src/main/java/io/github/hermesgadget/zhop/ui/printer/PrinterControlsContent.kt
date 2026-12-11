@@ -346,7 +346,14 @@ private fun TemperatureSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.printer_presets), style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.printer_presets), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.printer_presets_units),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             TextButton(onClick = { managingPresets = true }) {
                 Text(if (shownPresets.isEmpty()) stringResource(R.string.printer_add_preset) else stringResource(R.string.printer_manage))
             }

@@ -61,18 +61,21 @@ fun BedMeshCard(
 private fun EmptyMesh(bedMesh: BedMesh, onRefresh: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            bedMesh.profileName?.let { stringResource(R.string.printer_bed_mesh_profile, it) } ?: stringResource(R.string.printer_no_bed_mesh),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            if (bedMesh.profiles.isEmpty()) {
+            if (bedMesh.profileName == null && bedMesh.profiles.isEmpty()) {
                 stringResource(R.string.printer_no_saved_mesh)
             } else {
-                stringResource(R.string.printer_saved_profiles, bedMesh.profiles.joinToString())
+                bedMesh.profileName?.let { stringResource(R.string.printer_bed_mesh_profile, it) }
+                    ?: stringResource(R.string.printer_no_bed_mesh)
             },
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
         )
+        if (bedMesh.profiles.isNotEmpty()) {
+            Text(
+                stringResource(R.string.printer_saved_profiles, bedMesh.profiles.joinToString()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         TextButton(onClick = onRefresh) { Text(stringResource(R.string.common_refresh)) }
     }
 }

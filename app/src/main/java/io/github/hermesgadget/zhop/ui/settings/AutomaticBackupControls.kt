@@ -65,6 +65,13 @@ internal fun AutomaticBackupControls(settings: AutomaticBackupSettings) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BackupToggle(stringResource(R.string.settings_automatic_backups), settings.enabled, !busy && settings.destinationTreeUri != null, controls::setEnabled)
         Text(stringResource(R.string.settings_automatic_backups_summary))
+        if (settings.destinationTreeUri != null && !settings.enabled) {
+            Text(
+                stringResource(R.string.settings_backup_folder_ready),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         TextButton(enabled = !busy, onClick = {
             picker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                 putExtra(Intent.EXTRA_LOCAL_ONLY, true)

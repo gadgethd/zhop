@@ -42,11 +42,17 @@ fun ZhopRoot() {
     val access = rememberLanAccess()
 
     LaunchedEffect(Unit) {
+        var first = true
         combine(
             app.container.repository.profiles,
             app.container.repository.snapshots,
         ) { profiles, snapshots -> WidgetState.from(profiles, snapshots) }
-            .collect { app.container.widgetPublisher.publish(it) }
+            .collect {
+                // The first emission after a cold start forces one redraw so a
+                // reinstalled app cannot leave widgets on a previous install's data.
+                app.container.widgetPublisher.publish(it, force = first)
+                first = false
+            }
     }
 
     val monitor = shouldMonitor(settings.monitoringEnabled, access.state)

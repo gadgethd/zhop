@@ -64,9 +64,7 @@ fun StateChip(snapshot: PrinterSnapshot, modifier: Modifier = Modifier) {
             Triple(stringResource(R.string.components_state_preparing), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
         snapshot.state == PrinterState.FAILED ->
             Triple(stringResource(R.string.components_state_failed), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        snapshot.state == PrinterState.FINISHED ->
-            Triple(stringResource(R.string.components_state_finished), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        snapshot.state == PrinterState.IDLE ->
+        snapshot.state == PrinterState.FINISHED || snapshot.state == PrinterState.IDLE ->
             Triple(stringResource(R.string.components_state_idle), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
         else -> Triple(snapshot.rawState.ifBlank { unknown }, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
     }

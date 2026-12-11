@@ -66,7 +66,7 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
 
     SectionCard(stringResource(R.string.printer_scheduled_prints)) {
         Text(stringResource(R.string.printer_schedule_body))
-        if (settings?.schedulingEnabled == false) Text(stringResource(R.string.printer_schedule_off))
+        if (settings?.schedulingEnabled != true) Text(stringResource(R.string.printer_schedule_needs_enable))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { config = true }, enabled = settings != null && !saving) { Text(stringResource(R.string.printer_schedule_settings)) }

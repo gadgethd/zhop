@@ -124,7 +124,7 @@ internal fun SinglePrinterContent(
         }
         return
     }
-    if (printer.displayStatus == WidgetStatus.IDLE || printer.displayStatus == WidgetStatus.FINISHED) {
+    if (printer.displayStatus == WidgetStatus.IDLE) {
         when {
             size.height < 100.dp -> CompactPrinter(printer, headerLabel)
             size.width >= 260.dp && size.height >= 170.dp -> IdleWidePrinter(printer, headerLabel)

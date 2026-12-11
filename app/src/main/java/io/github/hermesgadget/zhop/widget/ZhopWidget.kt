@@ -663,8 +663,7 @@ internal fun statusColor(state: WidgetStatus): ColorProvider {
         WidgetStatus.PREPARING -> colors.accent
         WidgetStatus.PAUSED -> colors.warning
         WidgetStatus.FAILED, WidgetStatus.AUTH_ERROR, WidgetStatus.PERMISSION_DENIED -> colors.danger
-        WidgetStatus.IDLE,
-        WidgetStatus.FINISHED -> colors.good
+        WidgetStatus.IDLE -> colors.good
         else -> colors.muted
     }
 }

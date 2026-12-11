@@ -2,6 +2,22 @@
 
 All notable changes to Zhop.
 
+## [0.5.1] - 2026-12-11
+
+### Changed
+
+- A completed job no longer leaves the printer labelled **Finished**: the header chip, fleet cards and widgets now show **Idle**, while the job card keeps the completion result.
+- Temperature presets are labelled with units and a `nozzle / bed °C` legend.
+- Speed and fan sliders show `Now x% · set y%` and disable **Set** until the value differs, so a dragged slider is never mistaken for an applied change.
+- The bed-mesh empty state is one sentence instead of two near-identical ones.
+- Scheduled prints with scheduling off now say how to enable it instead of showing a dead button with no reason.
+- The low-spool threshold is labelled as a global setting under per-printer overrides.
+- A chosen backup folder now explains that Automatic backups must be switched on to use it.
+
+### Fixed
+
+- Widgets refresh immediately on app start, so a reinstall cannot leave a home-screen widget showing a previous install's printers.
+
 ## [0.5.0] - 2026-12-10
 
 ### Added
