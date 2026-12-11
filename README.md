@@ -129,7 +129,7 @@ Without a persistent release key, the workflow publishes an installable **debug-
 | `RELEASE_KEY_ALIAS` | Key alias |
 | `RELEASE_KEY_PASSWORD` | Key password |
 
-When all four are present, the workflow builds `:app:assembleRelease` instead. Keep an offline backup of the keystore and passwords; losing the key prevents future in-place updates. The signing key is never committed to the repository. Testers moving from a debug preview to a release-signed build must export a backup, uninstall the preview once, install the signed build, re-import the backup and re-add widgets.
+When all four are present, the workflow builds `:app:assembleRelease` instead. Keep an offline backup of the keystore and passwords; losing the key prevents future in-place updates. The workflow refuses to publish a signed release whose certificate does not match the pinned fingerprint, so a regenerated key can never ship a build that would strand existing installs. Testers moving from a debug preview to a release-signed build must export a backup, uninstall the preview once, install the signed build, re-import the backup and re-add widgets. From v0.4.0 onward every release is signed with the same key, so updates install in place and keep printers, keys, groups and settings.
 
 ## Architecture
 
