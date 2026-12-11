@@ -84,13 +84,29 @@ jobs:
           sha256sum "$APK" > "$APK.sha256"
           echo "path=$APK" >> "$GITHUB_OUTPUT"
 
+      - name: Verify the signing identity
+        if: steps.apk.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          expected="36da4bbda2310a15245f47ac7b4eae2a68139b9b58026e8a239dfd880f0b863b"
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          apksigner=$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -1)
+          test -n "$apksigner"
+          actual=$("$apksigner" verify --print-certs "${{ steps.apk.outputs.path }}" \
+            | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Signing certificate: $actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Signing key changed. In-place updates would fail and reinstalling would wipe app data."
+            exit 1
+          fi
+
       - name: Write release notes
         run: |
           {
             echo "Automated APK build from \`${GITHUB_SHA}\`."
             echo
             if [ "${{ steps.apk.outputs.signed }}" = "true" ]; then
-              echo "This APK is signed with the project release key."
+              echo "This APK is signed with the project release key and updates in place from v0.4.0 or newer. An install left on the debug-signed v0.3.x preview needs one uninstall first."
             else
               echo "This APK is **debug-signed**: installable for testing, not a Play Store artifact."
               echo
