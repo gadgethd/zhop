@@ -52,14 +52,19 @@ internal fun TemperatureControl(
 @Composable
 internal fun SpeedControl(initial: Int, onSet: (Int) -> Unit) {
     var value by remember(initial) { mutableFloatStateOf(initial.toFloat().coerceIn(50f, 200f)) }
+    val current = initial.coerceIn(50, 200)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(R.string.printer_speed_factor), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.printer_percent, value.toInt()), style = MaterialTheme.typography.labelMedium)
+            Text(
+                if (value.toInt() == current) stringResource(R.string.printer_percent, current)
+                else stringResource(R.string.printer_pending_percent, current, value.toInt()),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
         Slider(value = value, onValueChange = { value = it }, valueRange = 50f..200f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(onClick = { onSet(value.toInt()) }) { Text(stringResource(R.string.printer_set_speed)) }
+            Button(onClick = { onSet(value.toInt()) }, enabled = value.toInt() != current) { Text(stringResource(R.string.printer_set_speed)) }
         }
     }
 }
@@ -67,15 +72,20 @@ internal fun SpeedControl(initial: Int, onSet: (Int) -> Unit) {
 @Composable
 internal fun FanControl(initial: Int, onSet: (Int) -> Unit) {
     var value by remember(initial) { mutableFloatStateOf(initial.toFloat().coerceIn(0f, 100f)) }
+    val current = initial.coerceIn(0, 100)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(R.string.printer_part_cooling_fan), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.printer_percent, value.toInt()), style = MaterialTheme.typography.labelMedium)
+            Text(
+                if (value.toInt() == current) stringResource(R.string.printer_percent, current)
+                else stringResource(R.string.printer_pending_percent, current, value.toInt()),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
         Slider(value = value, onValueChange = { value = it }, valueRange = 0f..100f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { value = 0f }) { Text(stringResource(R.string.common_off)) }
-            Button(onClick = { onSet(value.toInt()) }) { Text(stringResource(R.string.printer_set_fan)) }
+            Button(onClick = { onSet(value.toInt()) }, enabled = value.toInt() != current) { Text(stringResource(R.string.printer_set_fan)) }
         }
     }
 }

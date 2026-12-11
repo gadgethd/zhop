@@ -84,8 +84,8 @@
     <string name="settings_per_printer_summary">Override the global event switches for one printer. Muting always wins.</string>
     <string name="settings_no_printers_configured_period">No printers configured.</string>
     <string name="settings_low_spool_threshold">Low-spool threshold</string>
-    <string name="settings_low_spool_threshold_percent">Low-spool threshold: %1$d%%</string>
-    <string name="settings_low_spool_threshold_off">Low-spool threshold: Off</string>
+    <string name="settings_low_spool_threshold_percent">%1$d%% of a spool</string>
+    <string name="settings_low_spool_threshold_off">Off</string>
     <string name="settings_customise">Customise</string>
     <string name="settings_low_spool_threshold_body">Notify when an AMS tray is at or below this percentage. Leave blank to turn low-spool alerts off.</string>
     <string name="settings_percentage_range">Percentage (0–100)</string>
@@ -119,6 +119,7 @@
     <!-- Automatic backup controls. -->
     <string name="settings_automatic_backups">Automatic backups</string>
     <string name="settings_automatic_backups_summary">Save plain JSON to a folder on this device. Android may delay scheduled backups.</string>
+    <string name="settings_backup_folder_ready">Folder selected. Turn on Automatic backups to start using it.</string>
     <string name="settings_choose_local_folder">Choose local folder</string>
     <string name="settings_change_backup_folder">Change backup folder</string>
     <string name="settings_repeat_every">Repeat every</string>
@@ -189,7 +190,6 @@
     <string name="components_state_paused">Paused</string>
     <string name="components_state_preparing">Preparing</string>
     <string name="components_state_failed">Failed</string>
-    <string name="components_state_finished">Finished</string>
     <string name="components_state_idle">Idle</string>
     <string name="components_connecting">Connecting…</string>
     <string name="components_waiting_for_printer">Waiting for printer</string>

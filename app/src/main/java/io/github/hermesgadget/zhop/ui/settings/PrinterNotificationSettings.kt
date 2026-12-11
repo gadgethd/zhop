@@ -62,12 +62,16 @@ fun PrinterNotificationSettingsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                settings.lowSpoolThresholdPercent?.let {
-                    stringResource(R.string.settings_low_spool_threshold_percent, it)
-                } ?: stringResource(R.string.settings_low_spool_threshold_off),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_low_spool_threshold), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    settings.lowSpoolThresholdPercent?.let {
+                        stringResource(R.string.settings_low_spool_threshold_percent, it)
+                    } ?: stringResource(R.string.settings_low_spool_threshold_off),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             TextButton(onClick = { editingThreshold = true }) { Text(stringResource(R.string.common_set)) }
         }
         profiles.forEach { profile ->

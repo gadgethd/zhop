@@ -20,7 +20,6 @@ enum class WidgetStatus(val label: String, val shortLabel: String = label) {
     PRINTING("Printing"),
     PREPARING("Preparing", "Prep"),
     PAUSED("Paused"),
-    FINISHED("Finished", "Done"),
     FAILED("Print failed", "Failed"),
     IDLE("Idle"),
     OFFLINE("Offline"),
@@ -40,7 +39,7 @@ enum class WidgetStatus(val label: String, val shortLabel: String = label) {
 
     internal val isActive: Boolean get() = activePriority != null
 
-    internal val isQuiet: Boolean get() = this == IDLE || this == FINISHED
+    internal val isQuiet: Boolean get() = this == IDLE
 }
 
 internal data class WidgetPresentation(val printers: List<WidgetPrinter>) {
@@ -151,7 +150,7 @@ internal fun PrinterState.toWidgetStatus(): WidgetStatus = when (this) {
     PrinterState.PRINTING -> WidgetStatus.PRINTING
     PrinterState.PREPARING -> WidgetStatus.PREPARING
     PrinterState.PAUSED -> WidgetStatus.PAUSED
-    PrinterState.FINISHED -> WidgetStatus.FINISHED
+    PrinterState.FINISHED -> WidgetStatus.IDLE
     PrinterState.FAILED -> WidgetStatus.FAILED
     PrinterState.IDLE -> WidgetStatus.IDLE
     PrinterState.OFFLINE -> WidgetStatus.OFFLINE
