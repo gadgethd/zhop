@@ -440,4 +440,6 @@
     <string name="printer_file_actions">File actions</string>
     <string name="printer_preview_description">%1$s preview</string>
     <string name="printer_gcode_view">G-code view</string>
+    <string name="schedule_extend">Allow a later cutoff: %1$s to %2$s</string>
+    <string name="schedule_cutoff">Must start before %1$s</string>
 </resources>

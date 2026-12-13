@@ -11,6 +11,28 @@ class PrintSchedulerTest {
     private var now = initial
     private val store = ScheduleStore(testPreferences())
     private val file = ScheduleFile("test.gcode", "test.gcode", "test.gcode", "version1")
+    @Test fun `edit without approval cannot extend a stored cutoff`() = runTest {
+        val original = create(LocalTimeWindow(720, 725))
+        val saved = store.get(original.schedule.id)!!
+        val edited = scheduler().save("p1", target, file, initial + 60_000, ZoneOffset.UTC, null, saved)
+        assertEquals(original.deadline, edited.deadline)
+        now = original.deadline
+        scheduler().run(edited.token, 0)
+        assertEquals(0, writes)
+    }
+
+    @Test fun `off peak rule survives reload and extension requires consent`() = runTest {
+        val rule = LocalTimeWindow(720, 725)
+        val original = create(rule)
+        val saved = store.get(original.schedule.id)!!
+        assertEquals(rule, saved.window)
+        val same = scheduler().save("p1", target, file, initial + 60_000, ZoneOffset.UTC, saved.window, saved)
+        assertEquals(original.deadline, same.deadline)
+        val extended = scheduler().save("p1", target, file, initial + 60_000, ZoneOffset.UTC, null, same, allowExtension = true)
+        assertTrue(extended.deadline > original.deadline)
+        assertNull(extended.window)
+    }
+
     private var writes = 0
     private var ready = true
     private var target = "printer-version"

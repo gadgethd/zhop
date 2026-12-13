@@ -110,11 +110,11 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
         selection = it
     }
     selection?.let { file ->
-        ScheduleTimeDialog(profile.name, file, editing, settings?.offPeakWindow, { selection = null }) { at, window ->
+        ScheduleTimeDialog(profile.name, file, editing, settings?.offPeakWindow, { selection = null }) { at, window, extend ->
             val replacement = editing
             selection = null
             change(scheduleSaveFailed) {
-                app.scheduler.save(profile.id, profile.scheduleTarget(), file, at.toInstant().toEpochMilli(), at.zone, window, replacement)
+                app.scheduler.save(profile.id, profile.scheduleTarget(), file, at.toInstant().toEpochMilli(), at.zone, window, replacement, extend)
             }
         }
     }
@@ -185,17 +185,23 @@ private fun ScheduleFileDialog(app: ScheduledPrinting, profile: PrinterProfile, 
 
 @Composable
 private fun ScheduleTimeDialog(
-    printer: String, file: ScheduleFile, editing: ScheduledJob?, window: LocalTimeWindow?, dismiss: () -> Unit,
-    save: (ZonedDateTime, LocalTimeWindow?) -> Unit,
+    printer: String, file: ScheduleFile, editing: ScheduledJob?, defaultWindow: LocalTimeWindow?, dismiss: () -> Unit,
+    save: (ZonedDateTime, LocalTimeWindow?, Boolean) -> Unit,
 ) {
     val zone = remember { editing?.localStart()?.zone ?: ZoneId.systemDefault() }
     val initial = remember { editing?.localStart() ?: ZonedDateTime.now(zone).plusMinutes(5) }
-    var offPeak by remember { mutableStateOf(false) }
+    val window = editing?.window ?: defaultWindow
+    var offPeak by remember { mutableStateOf(editing?.window != null) }
     var date by remember { mutableStateOf(initial.toLocalDate().toString()) }
     var time by remember { mutableStateOf(initial.format(timeFormat)) }
     val local = runCatching { LocalDate.parse(date).atTime(LocalTime.ofSecondOfDay(minute(time)!!.toLong() * 60)) }.getOrNull()
     val at = local?.takeIf { zone.rules.getValidOffsets(it).size == 1 }?.atZone(zone)
-    val valid = at?.isAfter(ZonedDateTime.now(zone)) == true && (!offPeak || (window != null && offPeakEnd(at, window) != null))
+    val selected = window.takeIf { offPeak }
+    val proposed = at?.let { startDeadline(it, selected) }
+    var extend by remember(at, selected) { mutableStateOf(false) }
+    val cutoff = if (editing != null && !extend && proposed != null) minOf(editing.deadline, proposed) else proposed
+    val valid = at != null && at.isAfter(ZonedDateTime.now(zone)) && cutoff != null && at.toInstant().toEpochMilli() < cutoff
+    fun formatted(value: Long) = Instant.ofEpochMilli(value).atZone(zone).format(dateTimeFormat)
     AlertDialog(
         onDismissRequest = dismiss, title = { Text(if (editing == null) stringResource(R.string.printer_confirm_scheduled_start) else stringResource(R.string.printer_confirm_new_start)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,9 +221,16 @@ private fun ScheduleTimeDialog(
             OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.printer_date_label)) }, singleLine = true)
             OutlinedTextField(time, { time = it }, label = { Text(stringResource(R.string.printer_time_label)) }, singleLine = true)
             Text(zone.id)
+            if (editing != null && proposed != null && proposed > editing.deadline) {
+                Row {
+                    Checkbox(extend, { extend = it })
+                    Text(stringResource(R.string.schedule_extend, formatted(editing.deadline), formatted(proposed)))
+                }
+            }
+            if (cutoff != null) Text(stringResource(R.string.schedule_cutoff, formatted(cutoff)))
             if (!valid) Text(if (offPeak) stringResource(R.string.printer_choose_future_time_offpeak) else stringResource(R.string.printer_choose_future_time))
         } },
-        confirmButton = { TextButton(onClick = { at?.let { save(it, window.takeIf { offPeak }) } }, enabled = valid) { Text(stringResource(R.string.printer_confirm_schedule)) } },
+        confirmButton = { TextButton(onClick = { at?.let { save(it, selected, extend) } }, enabled = valid) { Text(stringResource(R.string.printer_confirm_schedule)) } },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_back)) } },
     )
 }
