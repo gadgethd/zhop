@@ -19,6 +19,7 @@ import io.github.hermesgadget.zhop.core.model.TemperaturePreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -91,7 +92,12 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
 
     val settings: Flow<AppSettings> = dataStore.data
         .catch { emit(emptyPreferences()) }
-        .map { prefs ->
+        .map { decode(it) }
+
+    // An unavailable store or corrupt group list must not turn into a successful empty backup.
+    internal suspend fun backupSnapshot(): AppSettings = decode(dataStore.data.first(), strict = true)
+
+    private fun decode(prefs: Preferences, strict: Boolean = false): AppSettings =
             AppSettings(
                 themeMode = ThemeMode.fromStorage(prefs[themeKey]),
                 dynamicColor = prefs[dynamicKey] ?: true,
@@ -108,7 +114,7 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
                 notifyCameraImage = prefs[notifyCameraKey] ?: true,
                 groups = runCatching {
                     settingsJson.decodeFromString<List<PrinterGroup>>(prefs[groupsKey] ?: "[]")
-                }.getOrDefault(emptyList()),
+                }.getOrElse { if (strict) throw it else emptyList() },
                 printerNotificationOverrides = prefs.decodeSetting<Map<String, PrinterNotificationOverrides>>(
                     printerNotificationOverridesKey,
                 ).orEmpty(),
@@ -122,7 +128,6 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
                 automaticBackup = prefs.decodeSetting(automaticBackupKey) ?: AutomaticBackupSettings(),
                 macroPreferences = prefs.decodeSetting<Map<String, MacroPreferences>>(macroPreferencesKey).orEmpty(),
             )
-        }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[themeKey] = mode.storageValue }

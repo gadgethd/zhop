@@ -7,7 +7,10 @@ import io.github.hermesgadget.zhop.core.data.FleetRepository
 import io.github.hermesgadget.zhop.core.data.SettingsStore
 import io.github.hermesgadget.zhop.core.data.ThemeMode
 import io.github.hermesgadget.zhop.core.model.DriverType
-import io.github.hermesgadget.zhop.core.model.BackupSettings
+import io.github.hermesgadget.zhop.core.data.ProfileStore
+import io.github.hermesgadget.zhop.core.data.exportAutomaticBackup
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,6 +36,7 @@ class SettingsViewModel(
     private val repository: FleetRepository,
     private val settingsStore: SettingsStore,
     private val widgetPublisher: WidgetPublisher,
+    private val profileStore: ProfileStore,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsStore.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -42,27 +46,30 @@ class SettingsViewModel(
     private val _backupMessage = MutableStateFlow<String?>(null)
     val backupMessage: StateFlow<String?> = _backupMessage
 
-    fun exportBackup(includeSecrets: Boolean): String {
-        val current = settings.value
-        return repository.exportBackup(
-            groups = current.groups,
-            settings = BackupSettings(
-                themeMode = current.themeMode.storageValue,
-                dynamicColor = current.dynamicColor,
-                amoled = current.amoled,
-                monitoringEnabled = current.monitoringEnabled,
-                keepScreenAwake = current.keepScreenAwake,
-                notifyPrintStarted = current.notifyPrintStarted,
-                notifyPrintFinished = current.notifyPrintFinished,
-                notifyPrintPaused = current.notifyPrintPaused,
-                notifyErrors = current.notifyErrors,
-                notifyStatusMessages = current.notifyStatusMessages,
-                notifyProgress = current.notifyProgress,
-                progressNotifyStep = current.progressNotifyStep,
-                notifyCameraImage = current.notifyCameraImage,
-            ),
-            includeSecrets = includeSecrets,
-        )
+    private val export = ManualExport(viewModelScope)
+    internal val exporting = MutableStateFlow(false)
+
+    fun prepareExport(includeSecrets: Boolean) {
+        exporting.value = true
+        export.prepare {
+            exportAutomaticBackup(repository, profileStore, settingsStore.backupSnapshot(), includeSecrets)
+        }
+    }
+
+    fun cancelExport() {
+        export.cancel()
+        exporting.value = false
+    }
+
+    fun writeExport(output: () -> OutputStream?, input: () -> InputStream?, success: String, failure: String) {
+        viewModelScope.launch {
+            try {
+                export.write(output, input)
+                reportMessage(success)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { reportMessage(failure) }
+            finally { exporting.value = false }
+        }
     }
 
     internal data class Preview(val raw: String, val groups: List<PrinterGroup>)

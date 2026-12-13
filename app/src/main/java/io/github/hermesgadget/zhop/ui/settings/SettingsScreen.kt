@@ -73,7 +73,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = rememberAppViewModel {
-        SettingsViewModel(it.repository, it.settingsStore, it.widgetPublisher)
+        SettingsViewModel(it.repository, it.settingsStore, it.widgetPublisher, it.profileStore)
     },
     windowLayout: WindowLayout = rememberWindowLayout(),
 ) {
@@ -105,18 +105,16 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var showExportBackup by remember { mutableStateOf(false) }
     var includeSecrets by remember { mutableStateOf(false) }
-    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+    val backupWritten = stringResource(R.string.settings_backup_written)
+    val resolver = context.applicationContext.contentResolver
     val exportBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
-        val json = pendingBackupJson
-        pendingBackupJson = null
-        if (uri != null && json != null) {
-            val written = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-            }.isSuccess
-            if (!written) viewModel.reportMessage(backupWriteFailed)
-        }
+        if (uri == null) viewModel.cancelExport()
+        else viewModel.writeExport(
+            { resolver.openOutputStream(uri, "wt") }, { resolver.openInputStream(uri) }, backupWritten, backupWriteFailed,
+        )
     }
     val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -425,8 +423,9 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { showExportBackup = true }) { Text(stringResource(R.string.settings_export_backup)) }
-                    TextButton(enabled = !restoring, onClick = {
+                    if (exporting) androidx.compose.material3.LinearProgressIndicator()
+                    TextButton(enabled = !exporting && !restoring, onClick = { showExportBackup = true }) { Text(stringResource(R.string.settings_export_backup)) }
+                    TextButton(enabled = !restoring && !exporting, onClick = {
                         if (restorePending) viewModel.importBackup(false) else importBackupLauncher.launch("application/json")
                     }) { Text(stringResource(if (restorePending) R.string.restore_resume else R.string.settings_import_backup)) }
                     AutomaticBackupControls(settings.automaticBackup)
@@ -526,8 +525,12 @@ fun SettingsScreen(
             onIncludeSecretsChange = { includeSecrets = it },
             onExport = {
                 showExportBackup = false
-                pendingBackupJson = viewModel.exportBackup(includeSecrets)
-                exportBackupLauncher.launch("zhop-backup.json")
+                viewModel.prepareExport(includeSecrets)
+                try { exportBackupLauncher.launch("zhop-backup.json") }
+                catch (_: android.content.ActivityNotFoundException) {
+                    viewModel.cancelExport()
+                    viewModel.reportMessage(backupWriteFailed)
+                }
             },
             onDismiss = { showExportBackup = false },
         )

@@ -52,6 +52,13 @@ class SettingsStoreTest {
         }
     }
 
+    @Test fun backupRejectsCorruptGroupsInsteadOfExportingEmptyList() = runBlocking {
+        withStore { data ->
+            data.edit { it[stringPreferencesKey("printer_groups")] = "invalid" }
+            assertTrue(runCatching { SettingsStore(data).backupSnapshot() }.isFailure)
+        }
+    }
+
     @Test fun emptyStoreUsesAppDefaults() = runBlocking {
         withStore { data ->
             assertEquals(AppSettings(), SettingsStore(data).settings.first())
