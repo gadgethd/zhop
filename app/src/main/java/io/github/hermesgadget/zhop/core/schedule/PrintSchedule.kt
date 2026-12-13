@@ -35,8 +35,16 @@ internal data class ScheduledJob(
     val target: String,
     val file: ScheduleFile,
     val deadline: Long,
+    val window: LocalTimeWindow? = null,
 ) {
     val pending get() = schedule.state == SCHEDULED || schedule.state == WAITING
+}
+
+internal fun startDeadline(at: ZonedDateTime, window: LocalTimeWindow?): Long? {
+    val grace = at.toInstant().toEpochMilli() + 30 * 60_000L
+    if (window == null) return grace
+    val end = offPeakEnd(at, window) ?: return null
+    return minOf(grace, end.toInstant().toEpochMilli())
 }
 
 internal class ScheduleStore(private val prefs: DataStore<Preferences>) {
@@ -70,24 +78,25 @@ internal class PrintScheduler(
 
     suspend fun save(
         printerId: String, target: String, file: ScheduleFile, at: Long, zone: ZoneId,
-        window: LocalTimeWindow?, replacing: ScheduledJob? = null,
+        window: LocalTimeWindow?, replacing: ScheduledJob? = null, allowExtension: Boolean = false,
     ): ScheduledJob = mutations.withLock {
         val time = now()
         require(at > time) { "Choose a future start time." }
         require(enabled()) { "Enable scheduled printing first." }
         val localStart = Instant.ofEpochMilli(at).atZone(zone)
-        val end = window?.let { offPeakEnd(localStart, it)?.toInstant()?.toEpochMilli()
-            ?: throw IllegalArgumentException("Choose a time inside the off-peak window.") }
-        require(replacing == null || (replacing.schedule.printerId == printerId && current(replacing) != null)) {
-            "This print can no longer be edited."
-        }
+        val proposed = requireNotNull(startDeadline(localStart, window)) { "Choose a time inside the off-peak window." }
+        val previous = replacing?.let { requireNotNull(current(it)) { "This print can no longer be edited." } }
+        require(previous == null || previous.schedule.printerId == printerId)
+        // Older records have no rule. Never infer one from today's settings or widen a saved limit.
+        val deadline = if (previous != null && !allowExtension) minOf(proposed, previous.deadline) else proposed
+        require(at < deadline) { "Confirm the later cutoff before moving this print." }
         val job = ScheduledJob(
             PrintSchedule(
                 id = replacing?.schedule?.id ?: UUID.randomUUID().toString(), printerId = printerId,
                 fileId = file.id, filePath = file.path, requestedAtEpochMillis = at, requestedZoneId = zone.id,
                 createdAtEpochMillis = replacing?.schedule?.createdAtEpochMillis ?: time, updatedAtEpochMillis = time,
             ),
-            UUID.randomUUID().toString(), target, file, minOf(at + 30 * 60_000L, end ?: Long.MAX_VALUE),
+            UUID.randomUUID().toString(), target, file, deadline, window,
         )
         // Commit WorkManager first. An orphan request after a process death has no matching authorization.
         // The same mutex keeps a worker in this process from checking the token before the store commits.

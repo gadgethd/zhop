@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import io.github.hermesgadget.zhop.core.model.AutomaticBackupSettings
+import io.github.hermesgadget.zhop.core.model.BackupSettings
 import io.github.hermesgadget.zhop.core.model.LocalTimeWindow
 import io.github.hermesgadget.zhop.core.model.MacroPreferences
 import io.github.hermesgadget.zhop.core.model.PrinterGroup
@@ -18,12 +19,22 @@ import io.github.hermesgadget.zhop.core.model.TemperaturePreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 private val Context.settingsDataStore by preferencesDataStore(name = "zhop_settings")
 private val settingsJson = Json { ignoreUnknownKeys = true }
 private val spoolPercentRange = 0..100
+
+// Journal only the non-secret second phase alongside the profile commit.
+@Serializable
+internal data class PendingRestore(
+    val id: String,
+    val groups: List<PrinterGroup>,
+    val settings: BackupSettings?,
+    val replaceGroups: Boolean,
+)
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -81,7 +92,12 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
 
     val settings: Flow<AppSettings> = dataStore.data
         .catch { emit(emptyPreferences()) }
-        .map { prefs ->
+        .map { decode(it) }
+
+    // An unavailable store or corrupt group list must not turn into a successful empty backup.
+    internal suspend fun backupSnapshot(): AppSettings = decode(dataStore.data.first(), strict = true)
+
+    private fun decode(prefs: Preferences, strict: Boolean = false): AppSettings =
             AppSettings(
                 themeMode = ThemeMode.fromStorage(prefs[themeKey]),
                 dynamicColor = prefs[dynamicKey] ?: true,
@@ -98,7 +114,7 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
                 notifyCameraImage = prefs[notifyCameraKey] ?: true,
                 groups = runCatching {
                     settingsJson.decodeFromString<List<PrinterGroup>>(prefs[groupsKey] ?: "[]")
-                }.getOrDefault(emptyList()),
+                }.getOrElse { if (strict) throw it else emptyList() },
                 printerNotificationOverrides = prefs.decodeSetting<Map<String, PrinterNotificationOverrides>>(
                     printerNotificationOverridesKey,
                 ).orEmpty(),
@@ -112,7 +128,6 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
                 automaticBackup = prefs.decodeSetting(automaticBackupKey) ?: AutomaticBackupSettings(),
                 macroPreferences = prefs.decodeSetting<Map<String, MacroPreferences>>(macroPreferencesKey).orEmpty(),
             )
-        }
 
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { it[themeKey] = mode.storageValue }
@@ -164,6 +179,39 @@ class SettingsStore internal constructor(private val dataStore: DataStore<Prefer
 
     suspend fun setNotifyCameraImage(enabled: Boolean) {
         dataStore.edit { it[notifyCameraKey] = enabled }
+    }
+
+    private val restoredKey = stringPreferencesKey("last_restore")
+
+    internal suspend fun restore(request: PendingRestore) {
+        dataStore.edit { prefs ->
+            if (prefs[restoredKey] == request.id) return@edit
+            val groups = if (request.replaceGroups) request.groups else {
+                val current = settingsJson.decodeFromString<List<PrinterGroup>>(prefs[groupsKey] ?: "[]")
+                val merged = current.associateBy { it.id }.toMutableMap()
+                for (group in request.groups) {
+                    merged[group.id] = group.copy(printerIds = merged[group.id]?.printerIds.orEmpty() + group.printerIds)
+                }
+                merged.values.toList()
+            }
+            prefs[groupsKey] = Json.encodeToString(groups)
+            request.settings?.let { backup ->
+                prefs[themeKey] = ThemeMode.fromStorage(backup.themeMode).storageValue
+                prefs[dynamicKey] = backup.dynamicColor
+                prefs[amoledKey] = backup.amoled
+                prefs[monitoringKey] = backup.monitoringEnabled
+                prefs[keepAwakeKey] = backup.keepScreenAwake
+                prefs[notifyPrintStartedKey] = backup.notifyPrintStarted
+                prefs[notifyPrintFinishedKey] = backup.notifyPrintFinished
+                prefs[notifyPrintPausedKey] = backup.notifyPrintPaused
+                prefs[notifyErrorsKey] = backup.notifyErrors
+                prefs[notifyStatusMessagesKey] = backup.notifyStatusMessages
+                prefs[notifyProgressKey] = backup.notifyProgress
+                prefs[progressStepKey] = backup.progressNotifyStep.coerceIn(5, 50)
+                prefs[notifyCameraKey] = backup.notifyCameraImage
+            }
+            prefs[restoredKey] = request.id
+        }
     }
 
     suspend fun setGroups(groups: List<PrinterGroup>) {

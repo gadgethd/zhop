@@ -30,6 +30,35 @@ import org.junit.rules.TemporaryFolder
 class SettingsStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun restoreMergesGroupsUnlessReplacementWasConfirmed() = runBlocking {
+        withStore { data ->
+            val store = SettingsStore(data)
+            val local = PrinterGroup("g", "Local", setOf("a"))
+            val other = PrinterGroup("other", "Other", setOf("c"))
+            store.setGroups(listOf(local, other))
+            store.restore(PendingRestore("1", emptyList(), null, false))
+            assertEquals(listOf(local, other), store.settings.first().groups)
+            val incoming = PrinterGroup("g", "Imported", setOf("b"))
+            val restore = PendingRestore("2", listOf(incoming),
+                io.github.hermesgadget.zhop.core.model.BackupSettings(amoled = true), false)
+            store.restore(restore)
+            assertEquals(listOf(incoming.copy(printerIds = setOf("a", "b")), other), store.settings.first().groups)
+            assertTrue(store.settings.first().amoled)
+            store.setAmoled(false)
+            store.restore(restore) // process died after settings commit, before journal cleanup
+            assertFalse(store.settings.first().amoled)
+            store.restore(PendingRestore("3", emptyList(), null, true))
+            assertTrue(store.settings.first().groups.isEmpty())
+        }
+    }
+
+    @Test fun backupRejectsCorruptGroupsInsteadOfExportingEmptyList() = runBlocking {
+        withStore { data ->
+            data.edit { it[stringPreferencesKey("printer_groups")] = "invalid" }
+            assertTrue(runCatching { SettingsStore(data).backupSnapshot() }.isFailure)
+        }
+    }
+
     @Test fun emptyStoreUsesAppDefaults() = runBlocking {
         withStore { data ->
             assertEquals(AppSettings(), SettingsStore(data).settings.first())

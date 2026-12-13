@@ -2,6 +2,11 @@ package io.github.hermesgadget.zhop.core.schedule
 
 import io.github.hermesgadget.zhop.core.model.*
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.*
@@ -11,6 +16,62 @@ class PrintSchedulerTest {
     private var now = initial
     private val store = ScheduleStore(testPreferences())
     private val file = ScheduleFile("test.gcode", "test.gcode", "test.gcode", "version1")
+    @Test fun `edit without approval cannot extend a stored cutoff`() = runTest {
+        val original = create(LocalTimeWindow(720, 725))
+        val saved = store.get(original.schedule.id)!!
+        val edited = scheduler().save("p1", target, file, initial + 60_000, ZoneOffset.UTC, null, saved)
+        assertEquals(original.deadline, edited.deadline)
+        now = original.deadline
+        scheduler().run(edited.token, 0)
+        assertEquals(0, writes)
+    }
+
+    @Test fun `off peak rule survives reload and extension requires consent`() = runTest {
+        val rule = LocalTimeWindow(720, 725)
+        val original = create(rule)
+        val saved = store.get(original.schedule.id)!!
+        assertEquals(rule, saved.window)
+        val same = scheduler().save("p1", target, file, initial + 60_000, ZoneOffset.UTC, saved.window, saved)
+        assertEquals(original.deadline, same.deadline)
+        val extended = scheduler().save("p1", target, file, initial + 60_000, ZoneOffset.UTC, null, same, allowExtension = true)
+        assertTrue(extended.deadline > original.deadline)
+        assertNull(extended.window)
+    }
+
+    @Test fun `leaving Jobs while the scheduler lock is held does not revoke cancellation`() = runTest {
+        val job = create()
+        val scheduler = scheduler()
+        val locked = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        launch { scheduler.changeEnabled(true) { locked.complete(Unit); release.await() } }
+        locked.await()
+        val coordinator = ScheduleCancellations(backgroundScope, scheduler::cancel)
+        val tab = launch {
+            coordinator.confirm(job)
+            awaitCancellation()
+        }
+        coordinator.states.first { it["p1"]?.status == CancelStatus.SAVING }
+        tab.cancelAndJoin()
+        release.complete(Unit)
+        coordinator.states.first { it["p1"]?.status == CancelStatus.COMMITTED }
+        assertEquals(PrintScheduleState.CANCELLED, store.get(job.schedule.id)?.schedule?.state)
+        now += 60_000
+        scheduler.run(job.token, 0)
+        assertEquals(0, writes)
+    }
+
+    @Test fun `claimed job and failed write produce distinct cancellation warnings`() = runTest {
+        val job = create()
+        now += 60_000
+        scheduler().run(job.token, 0)
+        val claimed = ScheduleCancellations(backgroundScope, scheduler()::cancel)
+        claimed.confirm(job)
+        assertEquals(CancelStatus.NO_LONGER_PENDING, claimed.states.value["p1"]?.status)
+        val failed = ScheduleCancellations(backgroundScope) { throw java.io.IOException() }
+        failed.confirm(job)
+        assertEquals(CancelStatus.WRITE_FAILED, failed.states.value["p1"]?.status)
+    }
+
     private var writes = 0
     private var ready = true
     private var target = "printer-version"

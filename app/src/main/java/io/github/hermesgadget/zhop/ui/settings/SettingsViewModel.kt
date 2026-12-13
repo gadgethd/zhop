@@ -7,7 +7,10 @@ import io.github.hermesgadget.zhop.core.data.FleetRepository
 import io.github.hermesgadget.zhop.core.data.SettingsStore
 import io.github.hermesgadget.zhop.core.data.ThemeMode
 import io.github.hermesgadget.zhop.core.model.DriverType
-import io.github.hermesgadget.zhop.core.model.BackupSettings
+import io.github.hermesgadget.zhop.core.data.ProfileStore
+import io.github.hermesgadget.zhop.core.data.exportAutomaticBackup
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,11 +27,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 class SettingsViewModel(
     private val repository: FleetRepository,
     private val settingsStore: SettingsStore,
     private val widgetPublisher: WidgetPublisher,
+    private val profileStore: ProfileStore,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsStore.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -38,57 +46,84 @@ class SettingsViewModel(
     private val _backupMessage = MutableStateFlow<String?>(null)
     val backupMessage: StateFlow<String?> = _backupMessage
 
-    fun exportBackup(includeSecrets: Boolean): String {
-        val current = settings.value
-        return repository.exportBackup(
-            groups = current.groups,
-            settings = BackupSettings(
-                themeMode = current.themeMode.storageValue,
-                dynamicColor = current.dynamicColor,
-                amoled = current.amoled,
-                monitoringEnabled = current.monitoringEnabled,
-                keepScreenAwake = current.keepScreenAwake,
-                notifyPrintStarted = current.notifyPrintStarted,
-                notifyPrintFinished = current.notifyPrintFinished,
-                notifyPrintPaused = current.notifyPrintPaused,
-                notifyErrors = current.notifyErrors,
-                notifyStatusMessages = current.notifyStatusMessages,
-                notifyProgress = current.notifyProgress,
-                progressNotifyStep = current.progressNotifyStep,
-                notifyCameraImage = current.notifyCameraImage,
-            ),
-            includeSecrets = includeSecrets,
-        )
+    private val export = ManualExport(viewModelScope)
+    internal val exporting = MutableStateFlow(false)
+
+    fun prepareExport(includeSecrets: Boolean) {
+        exporting.value = true
+        export.prepare {
+            exportAutomaticBackup(repository, profileStore, settingsStore.backupSnapshot(), includeSecrets)
+        }
     }
 
-    fun importBackup(raw: String) {
+    fun cancelExport() {
+        export.cancel()
+        exporting.value = false
+    }
+
+    fun writeExport(output: () -> OutputStream?, input: () -> InputStream?, success: String, failure: String) {
         viewModelScope.launch {
-            val result = repository.importBackup(raw)
-            if (result.error != null) {
-                _backupMessage.value = result.error
-                return@launch
-            }
-            result.settings?.let { backup ->
-                settingsStore.setThemeMode(ThemeMode.fromStorage(backup.themeMode))
-                settingsStore.setDynamicColor(backup.dynamicColor)
-                settingsStore.setAmoled(backup.amoled)
-                settingsStore.setMonitoringEnabled(backup.monitoringEnabled)
-                settingsStore.setKeepScreenAwake(backup.keepScreenAwake)
-                settingsStore.setNotifyPrintStarted(backup.notifyPrintStarted)
-                settingsStore.setNotifyPrintFinished(backup.notifyPrintFinished)
-                settingsStore.setNotifyPrintPaused(backup.notifyPrintPaused)
-                settingsStore.setNotifyErrors(backup.notifyErrors)
-                settingsStore.setNotifyStatusMessages(backup.notifyStatusMessages)
-                settingsStore.setNotifyProgress(backup.notifyProgress)
-                settingsStore.setProgressNotifyStep(backup.progressNotifyStep)
-                settingsStore.setNotifyCameraImage(backup.notifyCameraImage)
-            }
-            settingsStore.setGroups(result.groupList)
-            widgetPublisher.updateTheme(
-                result.settings?.themeMode ?: settings.value.themeMode.storageValue,
-                result.settings?.amoled ?: settings.value.amoled,
-            )
-            _backupMessage.value = "Imported ${result.imported} printers and ${result.groups} groups."
+            try {
+                export.write(output, input)
+                reportMessage(success)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { reportMessage(failure) }
+            finally { exporting.value = false }
+        }
+    }
+
+    internal data class Preview(val raw: String, val groups: List<PrinterGroup>)
+    internal val preview = MutableStateFlow<Preview?>(null)
+    internal val restorePending = MutableStateFlow(false)
+    internal val restoring = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            try {
+                restorePending.value = repository.pendingRestore() != null
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { reportMessage("Could not check for an unfinished restore.") }
+        }
+    }
+
+    fun reviewBackup(raw: String) {
+        viewModelScope.launch {
+            try {
+                preview.value = withContext(Dispatchers.Default) { Preview(raw, repository.previewBackup(raw).groups) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { reportMessage("Invalid or unsupported backup. Nothing was imported.") }
+        }
+    }
+
+    fun importBackup(replaceGroups: Boolean) {
+        if (restoring.value) return
+        val source = preview.value
+        if (source == null && !restorePending.value) return
+        preview.value = null
+        restoring.value = true
+        viewModelScope.launch {
+            try {
+                // Once confirmed, navigation must not interrupt the handoff between stores.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    if (source != null) {
+                        val result = repository.importBackup(source.raw, replaceGroups)
+                        if (result.error != null) {
+                            reportMessage(result.error)
+                            return@withContext
+                        }
+                    }
+                    restorePending.value = true
+                    val request = checkNotNull(repository.pendingRestore())
+                    repository.finishRestore(request, settingsStore)
+                    restorePending.value = false
+                    request.settings?.let { widgetPublisher.updateTheme(it.themeMode, it.amoled) }
+                    reportMessage("Backup restored.")
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                reportMessage(if (restorePending.value) "Printers imported. Retry to finish restoring settings and groups."
+                    else "Could not confirm the restore. Check your printers and settings.")
+            } finally { restoring.value = false }
         }
     }
 

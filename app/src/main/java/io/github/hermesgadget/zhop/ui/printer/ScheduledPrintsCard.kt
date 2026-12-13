@@ -42,7 +42,16 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
     val jobs by remember(app) { app.scheduler.jobs }.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var error by remember(profile.id) { mutableStateOf<String?>(null) }
-    var saving by remember(profile.id) { mutableStateOf(false) }
+    var changing by remember(profile.id) { mutableStateOf(false) }
+    val requests by app.cancellations.states.collectAsStateWithLifecycle()
+    val request = requests[profile.id]
+    val saving = changing || request?.status == CancelStatus.SAVING || request?.status == CancelStatus.COMMITTED
+    LaunchedEffect(request, jobs) {
+        if (request != null && request.status == CancelStatus.COMMITTED &&
+            jobs.any { it.token == request.token && it.schedule.state == CANCELLED }) {
+            app.cancellations.acknowledge(profile.id, request)
+        }
+    }
     var config by remember(profile.id) { mutableStateOf(false) }
     var chooseFile by remember(profile.id) { mutableStateOf(false) }
     var selection by remember(profile.id) { mutableStateOf<ScheduleFile?>(null) }
@@ -54,13 +63,13 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
 
     fun change(failure: String, action: suspend () -> Unit) {
         if (saving) return
-        saving = true
+        changing = true
         error = null
         scope.launch {
             try { action() }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = failure }
-            finally { saving = false }
+            finally { changing = false }
         }
     }
 
@@ -68,6 +77,17 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
         Text(stringResource(R.string.printer_schedule_body))
         if (settings?.schedulingEnabled != true) Text(stringResource(R.string.printer_schedule_needs_enable))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        when (request?.status) {
+            CancelStatus.SAVING, CancelStatus.COMMITTED -> Text(stringResource(R.string.schedule_cancelling))
+            CancelStatus.WRITE_FAILED, CancelStatus.NO_LONGER_PENDING -> {
+                Text(if (request.status == CancelStatus.WRITE_FAILED) stringResource(R.string.schedule_cancel_write_failed)
+                    else cancelScheduleFailed, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { app.cancellations.acknowledge(profile.id, request) }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            }
+            null -> Unit
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { config = true }, enabled = settings != null && !saving) { Text(stringResource(R.string.printer_schedule_settings)) }
             TextButton(onClick = { chooseFile = true }, enabled = settings?.schedulingEnabled == true && !saving) {
@@ -110,11 +130,11 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
         selection = it
     }
     selection?.let { file ->
-        ScheduleTimeDialog(profile.name, file, editing, settings?.offPeakWindow, { selection = null }) { at, window ->
+        ScheduleTimeDialog(profile.name, file, editing, settings?.offPeakWindow, { selection = null }) { at, window, extend ->
             val replacement = editing
             selection = null
             change(scheduleSaveFailed) {
-                app.scheduler.save(profile.id, profile.scheduleTarget(), file, at.toInstant().toEpochMilli(), at.zone, window, replacement)
+                app.scheduler.save(profile.id, profile.scheduleTarget(), file, at.toInstant().toEpochMilli(), at.zone, window, replacement, extend)
             }
         }
     }
@@ -123,8 +143,8 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
             onDismissRequest = { cancelling = null }, title = { Text(stringResource(R.string.printer_cancel_schedule_title)) },
             text = { Text(stringResource(R.string.printer_cancel_schedule_body, job.file.name)) },
             confirmButton = { TextButton(onClick = {
+                app.cancellations.confirm(job)
                 cancelling = null
-                change(cancelScheduleFailed) { check(app.scheduler.cancel(job)) }
             }) { Text(stringResource(R.string.printer_cancel_schedule)) } },
             dismissButton = { TextButton(onClick = { cancelling = null }) { Text(stringResource(R.string.printer_keep_schedule)) } },
         )
@@ -185,17 +205,23 @@ private fun ScheduleFileDialog(app: ScheduledPrinting, profile: PrinterProfile, 
 
 @Composable
 private fun ScheduleTimeDialog(
-    printer: String, file: ScheduleFile, editing: ScheduledJob?, window: LocalTimeWindow?, dismiss: () -> Unit,
-    save: (ZonedDateTime, LocalTimeWindow?) -> Unit,
+    printer: String, file: ScheduleFile, editing: ScheduledJob?, defaultWindow: LocalTimeWindow?, dismiss: () -> Unit,
+    save: (ZonedDateTime, LocalTimeWindow?, Boolean) -> Unit,
 ) {
     val zone = remember { editing?.localStart()?.zone ?: ZoneId.systemDefault() }
     val initial = remember { editing?.localStart() ?: ZonedDateTime.now(zone).plusMinutes(5) }
-    var offPeak by remember { mutableStateOf(false) }
+    val window = editing?.window ?: defaultWindow
+    var offPeak by remember { mutableStateOf(editing?.window != null) }
     var date by remember { mutableStateOf(initial.toLocalDate().toString()) }
     var time by remember { mutableStateOf(initial.format(timeFormat)) }
     val local = runCatching { LocalDate.parse(date).atTime(LocalTime.ofSecondOfDay(minute(time)!!.toLong() * 60)) }.getOrNull()
     val at = local?.takeIf { zone.rules.getValidOffsets(it).size == 1 }?.atZone(zone)
-    val valid = at?.isAfter(ZonedDateTime.now(zone)) == true && (!offPeak || (window != null && offPeakEnd(at, window) != null))
+    val selected = window.takeIf { offPeak }
+    val proposed = at?.let { startDeadline(it, selected) }
+    var extend by remember(at, selected) { mutableStateOf(false) }
+    val cutoff = if (editing != null && !extend && proposed != null) minOf(editing.deadline, proposed) else proposed
+    val valid = at != null && at.isAfter(ZonedDateTime.now(zone)) && cutoff != null && at.toInstant().toEpochMilli() < cutoff
+    fun formatted(value: Long) = Instant.ofEpochMilli(value).atZone(zone).format(dateTimeFormat)
     AlertDialog(
         onDismissRequest = dismiss, title = { Text(if (editing == null) stringResource(R.string.printer_confirm_scheduled_start) else stringResource(R.string.printer_confirm_new_start)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,9 +241,16 @@ private fun ScheduleTimeDialog(
             OutlinedTextField(date, { date = it }, label = { Text(stringResource(R.string.printer_date_label)) }, singleLine = true)
             OutlinedTextField(time, { time = it }, label = { Text(stringResource(R.string.printer_time_label)) }, singleLine = true)
             Text(zone.id)
+            if (editing != null && proposed != null && proposed > editing.deadline) {
+                Row {
+                    Checkbox(extend, { extend = it })
+                    Text(stringResource(R.string.schedule_extend, formatted(editing.deadline), formatted(proposed)))
+                }
+            }
+            if (cutoff != null) Text(stringResource(R.string.schedule_cutoff, formatted(cutoff)))
             if (!valid) Text(if (offPeak) stringResource(R.string.printer_choose_future_time_offpeak) else stringResource(R.string.printer_choose_future_time))
         } },
-        confirmButton = { TextButton(onClick = { at?.let { save(it, window.takeIf { offPeak }) } }, enabled = valid) { Text(stringResource(R.string.printer_confirm_schedule)) } },
+        confirmButton = { TextButton(onClick = { at?.let { save(it, selected, extend) } }, enabled = valid) { Text(stringResource(R.string.printer_confirm_schedule)) } },
         dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_back)) } },
     )
 }

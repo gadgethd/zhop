@@ -21,6 +21,8 @@ import io.github.hermesgadget.zhop.core.schedule.*
 import io.github.hermesgadget.zhop.ui.hasLanPermission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -54,6 +56,8 @@ internal class ScheduledPrinting private constructor(private val context: Contex
             suspend { dispatch() }
         },
     )
+
+    val cancellations = ScheduleCancellations(CoroutineScope(SupervisorJob() + Dispatchers.IO), scheduler::cancel)
 
     suspend fun files(profile: PrinterProfile): List<ScheduleFile> {
         val target = resolve(profile.id) ?: error(context.getString(R.string.service_printer_unavailable))

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,7 +73,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = rememberAppViewModel {
-        SettingsViewModel(it.repository, it.settingsStore, it.widgetPublisher)
+        SettingsViewModel(it.repository, it.settingsStore, it.widgetPublisher, it.profileStore)
     },
     windowLayout: WindowLayout = rememberWindowLayout(),
 ) {
@@ -96,22 +97,24 @@ fun SettingsScreen(
             viewModel.reportMessage(notificationPermissionRequired)
         }
     }
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val restorePending by viewModel.restorePending.collectAsStateWithLifecycle()
+    val restoring by viewModel.restoring.collectAsStateWithLifecycle()
+    val readFailed = stringResource(R.string.backup_read_failed)
     val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showExportBackup by remember { mutableStateOf(false) }
     var includeSecrets by remember { mutableStateOf(false) }
-    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    val exporting by viewModel.exporting.collectAsStateWithLifecycle()
+    val backupWritten = stringResource(R.string.settings_backup_written)
+    val resolver = context.applicationContext.contentResolver
     val exportBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
-        val json = pendingBackupJson
-        pendingBackupJson = null
-        if (uri != null && json != null) {
-            val written = runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-            }.isSuccess
-            if (!written) viewModel.reportMessage(backupWriteFailed)
-        }
+        if (uri == null) viewModel.cancelExport()
+        else viewModel.writeExport(
+            { resolver.openOutputStream(uri, "wt") }, { resolver.openInputStream(uri) }, backupWritten, backupWriteFailed,
+        )
     }
     val importBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -121,7 +124,7 @@ fun SettingsScreen(
                         context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                     }.getOrNull()
                 }
-                if (text != null) viewModel.importBackup(text)
+                if (text != null) viewModel.reviewBackup(text) else viewModel.reportMessage(readFailed)
             }
         }
     }
@@ -420,8 +423,11 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { showExportBackup = true }) { Text(stringResource(R.string.settings_export_backup)) }
-                    TextButton(onClick = { importBackupLauncher.launch("application/json") }) { Text(stringResource(R.string.settings_import_backup)) }
+                    if (exporting) androidx.compose.material3.LinearProgressIndicator()
+                    TextButton(enabled = !exporting && !restoring, onClick = { showExportBackup = true }) { Text(stringResource(R.string.settings_export_backup)) }
+                    TextButton(enabled = !restoring && !exporting, onClick = {
+                        if (restorePending) viewModel.importBackup(false) else importBackupLauncher.launch("application/json")
+                    }) { Text(stringResource(if (restorePending) R.string.restore_resume else R.string.settings_import_backup)) }
                     AutomaticBackupControls(settings.automaticBackup)
                 }
             }
@@ -492,14 +498,39 @@ fun SettingsScreen(
         )
     }
 
+    preview?.let { source ->
+        var replace by remember(source) { mutableStateOf(false) }
+        val conflicts = source.groups.filter { incoming -> settings.groups.any { it.id == incoming.id } }
+        AlertDialog(
+            onDismissRequest = { viewModel.preview.value = null },
+            title = { Text(stringResource(R.string.settings_import_backup)) },
+            text = { Column {
+                Text(stringResource(R.string.restore_merge))
+                if (conflicts.isNotEmpty()) Text(stringResource(R.string.restore_conflicts, conflicts.joinToString { it.name }))
+                Row {
+                    Checkbox(replace, { replace = it })
+                    Text(stringResource(R.string.restore_replace))
+                }
+            } },
+            confirmButton = { TextButton(onClick = { viewModel.importBackup(replace) }) {
+                Text(stringResource(if (replace) R.string.restore_confirm_replace else R.string.settings_import_backup))
+            } },
+            dismissButton = { TextButton(onClick = { viewModel.preview.value = null }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
+
     if (showExportBackup) {
         ExportBackupDialog(
             includeSecrets = includeSecrets,
             onIncludeSecretsChange = { includeSecrets = it },
             onExport = {
                 showExportBackup = false
-                pendingBackupJson = viewModel.exportBackup(includeSecrets)
-                exportBackupLauncher.launch("zhop-backup.json")
+                viewModel.prepareExport(includeSecrets)
+                try { exportBackupLauncher.launch("zhop-backup.json") }
+                catch (_: android.content.ActivityNotFoundException) {
+                    viewModel.cancelExport()
+                    viewModel.reportMessage(backupWriteFailed)
+                }
             },
             onDismiss = { showExportBackup = false },
         )
