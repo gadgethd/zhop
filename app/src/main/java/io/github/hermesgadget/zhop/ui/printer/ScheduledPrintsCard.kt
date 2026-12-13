@@ -42,7 +42,16 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
     val jobs by remember(app) { app.scheduler.jobs }.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     var error by remember(profile.id) { mutableStateOf<String?>(null) }
-    var saving by remember(profile.id) { mutableStateOf(false) }
+    var changing by remember(profile.id) { mutableStateOf(false) }
+    val requests by app.cancellations.states.collectAsStateWithLifecycle()
+    val request = requests[profile.id]
+    val saving = changing || request?.status == CancelStatus.SAVING || request?.status == CancelStatus.COMMITTED
+    LaunchedEffect(request, jobs) {
+        if (request != null && request.status == CancelStatus.COMMITTED &&
+            jobs.any { it.token == request.token && it.schedule.state == CANCELLED }) {
+            app.cancellations.acknowledge(profile.id, request)
+        }
+    }
     var config by remember(profile.id) { mutableStateOf(false) }
     var chooseFile by remember(profile.id) { mutableStateOf(false) }
     var selection by remember(profile.id) { mutableStateOf<ScheduleFile?>(null) }
@@ -54,13 +63,13 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
 
     fun change(failure: String, action: suspend () -> Unit) {
         if (saving) return
-        saving = true
+        changing = true
         error = null
         scope.launch {
             try { action() }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { error = failure }
-            finally { saving = false }
+            finally { changing = false }
         }
     }
 
@@ -68,6 +77,17 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
         Text(stringResource(R.string.printer_schedule_body))
         if (settings?.schedulingEnabled != true) Text(stringResource(R.string.printer_schedule_needs_enable))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        when (request?.status) {
+            CancelStatus.SAVING, CancelStatus.COMMITTED -> Text(stringResource(R.string.schedule_cancelling))
+            CancelStatus.WRITE_FAILED, CancelStatus.NO_LONGER_PENDING -> {
+                Text(if (request.status == CancelStatus.WRITE_FAILED) stringResource(R.string.schedule_cancel_write_failed)
+                    else cancelScheduleFailed, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { app.cancellations.acknowledge(profile.id, request) }) {
+                    Text(stringResource(R.string.common_close))
+                }
+            }
+            null -> Unit
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { config = true }, enabled = settings != null && !saving) { Text(stringResource(R.string.printer_schedule_settings)) }
             TextButton(onClick = { chooseFile = true }, enabled = settings?.schedulingEnabled == true && !saving) {
@@ -123,8 +143,8 @@ internal fun ScheduledPrintsCard(profile: PrinterProfile) {
             onDismissRequest = { cancelling = null }, title = { Text(stringResource(R.string.printer_cancel_schedule_title)) },
             text = { Text(stringResource(R.string.printer_cancel_schedule_body, job.file.name)) },
             confirmButton = { TextButton(onClick = {
+                app.cancellations.confirm(job)
                 cancelling = null
-                change(cancelScheduleFailed) { check(app.scheduler.cancel(job)) }
             }) { Text(stringResource(R.string.printer_cancel_schedule)) } },
             dismissButton = { TextButton(onClick = { cancelling = null }) { Text(stringResource(R.string.printer_keep_schedule)) } },
         )

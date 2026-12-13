@@ -442,4 +442,6 @@
     <string name="printer_gcode_view">G-code view</string>
     <string name="schedule_extend">Allow a later cutoff: %1$s to %2$s</string>
     <string name="schedule_cutoff">Must start before %1$s</string>
+    <string name="schedule_cancelling">Cancelling schedule…</string>
+    <string name="schedule_cancel_write_failed">Could not save the cancellation. This print may still start. Retry and check the printer.</string>
 </resources>
