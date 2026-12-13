@@ -133,7 +133,8 @@ class FleetRepository internal constructor(
     private suspend fun saveEntries(
         entries: List<BackupPrinter>,
         requireExisting: Boolean = false,
-    ): MutationResult = mutate { current, staged ->
+        restore: PendingRestore? = null,
+    ): MutationResult = mutate(restore) { current, staged ->
         val profiles = current.profiles.associateBy { it.id }.toMutableMap()
         val refs = current.credentialRefs.toMutableMap()
         for ((profile, suppliedKey) in entries.associateBy { it.profile.id }.values) {
@@ -167,7 +168,7 @@ class FleetRepository internal constructor(
     }
 
     /** The DataStore edit is the commit point. Only unreferenced encrypted slots are ever retired. */
-    private suspend fun mutate(transform: (StoredFleet, MutableList<String>) -> StoredFleet): MutationResult =
+    private suspend fun mutate(restore: PendingRestore? = null, transform: (StoredFleet, MutableList<String>) -> StoredFleet): MutationResult =
         withContext(storageDispatcher) {
             configuration.withLock {
                 // Once staging starts, finish the transaction and publish even if the caller leaves its screen.
@@ -176,7 +177,7 @@ class FleetRepository internal constructor(
                     val retired = mutableListOf<Pair<String, String?>>()
                     var failure: MutationFailure? = null
                     val committed = try {
-                        profileStore.update { before ->
+                        profileStore.update(restore) { before ->
                             val after = transform(before, staged)
                             val afterIds = after.profiles.map { it.id }.toSet()
                             before.profiles.forEach { old ->
@@ -230,24 +231,34 @@ class FleetRepository internal constructor(
         return ZhopJson.encodeToString(FleetBackup.serializer(), backup)
     }
 
-    suspend fun importBackup(raw: String): BackupImportResult {
-        val backup = runCatching {
-            ZhopJson.decodeFromString(FleetBackup.serializer(), raw)
-        }.getOrElse {
-            return BackupImportResult(error = "This is not a Zhop backup file.")
-        }
-        if (backup.app != "Zhop" && backup.app != "LayerFleet") {
-            return BackupImportResult(error = "This backup was made by another app.")
-        }
-        if (backup.version > 1) {
-            return BackupImportResult(error = "This backup needs a newer version of Zhop.")
+    internal fun previewBackup(raw: String): FleetBackup {
+        val backup = ZhopJson.decodeFromString(FleetBackup.serializer(), raw)
+        require(backup.app == "Zhop" || backup.app == "LayerFleet") { "This backup was made by another app." }
+        require(backup.version == 1) { "Unsupported backup version." }
+        val entries = backup.printers
+        require(entries.none { it.profile.id.isBlank() || it.profile.name.isBlank() || it.profile.baseUrl.isBlank() } &&
+            entries.distinctBy { it.profile.id }.size == entries.size
+        ) { "The backup contains invalid or duplicate printer records." }
+        require(backup.groups.none { it.id.isBlank() || it.name.isBlank() || it.printerIds.any(String::isBlank) } &&
+            backup.groups.distinctBy { it.id }.size == backup.groups.size
+        ) { "The backup contains invalid or duplicate groups." }
+        return backup
+    }
+
+    internal suspend fun pendingRestore() = profileStore.pendingRestore()
+
+    internal suspend fun finishRestore(request: PendingRestore, settings: SettingsStore) {
+        settings.restore(request)
+        profileStore.clearRestore(request.id)
+    }
+
+    suspend fun importBackup(raw: String, replaceGroups: Boolean = false): BackupImportResult {
+        val backup = try { previewBackup(raw) } catch (_: IllegalArgumentException) {
+            return BackupImportResult(error = "Invalid or unsupported backup. No printers were imported.")
         }
         val entries = backup.printers
-        if (entries.any { it.profile.id.isBlank() || it.profile.name.isBlank() || it.profile.baseUrl.isBlank() } ||
-            entries.distinctBy { it.profile.id }.size != entries.size
-        ) return BackupImportResult(error = "The backup contains invalid or duplicate printer records.")
-
-        val result = saveEntries(entries)
+        val restore = PendingRestore(UUID.randomUUID().toString(), backup.groups, backup.settings, replaceGroups)
+        val result = saveEntries(entries, restore = restore)
         result.failure?.let {
             return BackupImportResult(error = "${it.message}. No printers were imported.")
         }

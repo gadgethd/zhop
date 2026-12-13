@@ -28,6 +28,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -127,12 +128,29 @@ class FleetRepositoryTest {
         assertTrue(reopened.hasSecret(a.id))
     }
 
+    @Test fun interruptedRestoreResumesWithoutReimportingPrinters() = runTest {
+        val f = Fixture(this)
+        val group = io.github.hermesgadget.zhop.core.model.PrinterGroup("g", "Lab", setOf(a.id))
+        val raw = ZhopJson.encodeToString(FleetBackup(printers = listOf(BackupPrinter(a)), groups = listOf(group)))
+        assertEquals(1, f.repo.importBackup(raw).imported)
+        val reopened = f.open(this)
+        val pending = checkNotNull(reopened.pendingRestore())
+        assertEquals(listOf(group), pending.groups)
+        val settings = SettingsStore(io.github.hermesgadget.zhop.core.schedule.testPreferences())
+        reopened.finishRestore(pending, settings)
+        assertEquals(null, reopened.pendingRestore())
+        assertEquals(listOf(group), settings.settings.first().groups)
+    }
+
     @Test fun manualRestoreRejectsInvalidFilesBeforeChangingExistingRecords() = runTest {
         val f = Fixture(this)
         assertTrue(f.repo.saveProfile(a, "original"))
         val replacement = BackupPrinter(a.copy(name = "Replacement"), "replacement")
         val invalid = listOf(
             "{broken-json",
+            ZhopJson.encodeToString(FleetBackup(printers = listOf(replacement), groups = List(2) {
+                io.github.hermesgadget.zhop.core.model.PrinterGroup("duplicate", "Group")
+            })),
             ZhopJson.encodeToString(FleetBackup(app = "Other", printers = listOf(replacement))),
             ZhopJson.encodeToString(FleetBackup(version = 2, printers = listOf(replacement))),
             ZhopJson.encodeToString(FleetBackup(printers = listOf(replacement, replacement))),

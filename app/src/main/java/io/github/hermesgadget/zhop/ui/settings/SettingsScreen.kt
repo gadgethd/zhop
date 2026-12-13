@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -96,6 +97,10 @@ fun SettingsScreen(
             viewModel.reportMessage(notificationPermissionRequired)
         }
     }
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val restorePending by viewModel.restorePending.collectAsStateWithLifecycle()
+    val restoring by viewModel.restoring.collectAsStateWithLifecycle()
+    val readFailed = stringResource(R.string.backup_read_failed)
     val backupMessage by viewModel.backupMessage.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showExportBackup by remember { mutableStateOf(false) }
@@ -121,7 +126,7 @@ fun SettingsScreen(
                         context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                     }.getOrNull()
                 }
-                if (text != null) viewModel.importBackup(text)
+                if (text != null) viewModel.reviewBackup(text) else viewModel.reportMessage(readFailed)
             }
         }
     }
@@ -421,7 +426,9 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     TextButton(onClick = { showExportBackup = true }) { Text(stringResource(R.string.settings_export_backup)) }
-                    TextButton(onClick = { importBackupLauncher.launch("application/json") }) { Text(stringResource(R.string.settings_import_backup)) }
+                    TextButton(enabled = !restoring, onClick = {
+                        if (restorePending) viewModel.importBackup(false) else importBackupLauncher.launch("application/json")
+                    }) { Text(stringResource(if (restorePending) R.string.restore_resume else R.string.settings_import_backup)) }
                     AutomaticBackupControls(settings.automaticBackup)
                 }
             }
@@ -489,6 +496,27 @@ fun SettingsScreen(
                 editingPrinter = null
             },
             onDismiss = { editingPrinter = null },
+        )
+    }
+
+    preview?.let { source ->
+        var replace by remember(source) { mutableStateOf(false) }
+        val conflicts = source.groups.filter { incoming -> settings.groups.any { it.id == incoming.id } }
+        AlertDialog(
+            onDismissRequest = { viewModel.preview.value = null },
+            title = { Text(stringResource(R.string.settings_import_backup)) },
+            text = { Column {
+                Text(stringResource(R.string.restore_merge))
+                if (conflicts.isNotEmpty()) Text(stringResource(R.string.restore_conflicts, conflicts.joinToString { it.name }))
+                Row {
+                    Checkbox(replace, { replace = it })
+                    Text(stringResource(R.string.restore_replace))
+                }
+            } },
+            confirmButton = { TextButton(onClick = { viewModel.importBackup(replace) }) {
+                Text(stringResource(if (replace) R.string.restore_confirm_replace else R.string.settings_import_backup))
+            } },
+            dismissButton = { TextButton(onClick = { viewModel.preview.value = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 

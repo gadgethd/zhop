@@ -39,8 +39,25 @@ class ProfileStore internal constructor(
 
     internal suspend fun load(): StoredFleet = decode(store.data.first())
 
-    internal suspend fun update(transform: (StoredFleet) -> StoredFleet): StoredFleet {
+    private val pendingKey = stringPreferencesKey("pending_restore")
+
+    internal suspend fun pendingRestore(): PendingRestore? =
+        store.data.first()[pendingKey]?.let { ZhopJson.decodeFromString<PendingRestore>(it) }
+
+    internal suspend fun clearRestore(id: String) {
+        store.edit { prefs ->
+            if (prefs[pendingKey]?.let { ZhopJson.decodeFromString<PendingRestore>(it).id } == id) {
+                prefs.remove(pendingKey)
+            }
+        }
+    }
+
+    internal suspend fun update(restore: PendingRestore? = null, transform: (StoredFleet) -> StoredFleet): StoredFleet {
         val committed = store.edit { prefs ->
+            if (restore != null) {
+                if (prefs[pendingKey] != null) throw IOException("Finish the previous restore first")
+                prefs[pendingKey] = ZhopJson.encodeToString(restore)
+            }
             val next = transform(decode(prefs))
             prefs[profilesKey] = ZhopJson.encodeToString(profileSerializer, next.profiles.sortedBy { it.sortOrder })
             prefs[refsKey] = ZhopJson.encodeToString(refsSerializer, next.credentialRefs)

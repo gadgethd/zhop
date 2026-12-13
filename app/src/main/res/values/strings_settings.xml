@@ -220,4 +220,10 @@
     <string name="lan_retry_guidance">Local network access is off. Allow it to reconnect to your printers.</string>
     <string name="lan_open_settings">Open App settings</string>
     <string name="lan_allow_access">Allow access</string>
+    <string name="backup_read_failed">Could not read this backup. Nothing was imported.</string>
+    <string name="restore_merge">Import printers and saved settings. Matching groups use the imported name and keep members from both fleets.</string>
+    <string name="restore_conflicts">Matching groups: %1$s</string>
+    <string name="restore_replace">Replace all groups instead. This removes local groups and memberships missing from the backup.</string>
+    <string name="restore_confirm_replace">Import and replace groups</string>
+    <string name="restore_resume">Finish interrupted restore</string>
 </resources>
